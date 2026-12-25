@@ -8,8 +8,8 @@ AppBridge USB 0.1.0-beta, 24 October 2026. The public project is [HackingByJT/ap
 | --- | --- |
 | Owner | `HackingByJT` |
 | Repository | `appbridge-usb` |
-| Display name | AppBridge USB |
-| Description | Windows USB launcher for installed Android apps, using scrcpy virtual displays. Physical Android device required. |
+| Display name | Asoma (AppBridge USB until 0.1.0-beta) |
+| Description | Asoma: open one Android app or your whole phone in a Windows window over USB, powered by scrcpy. Physical Android device required. |
 | First tag | `v0.1.0-beta` |
 | Release title | AppBridge USB 0.1.0 beta |
 | License | Apache-2.0 for original project work; upstream components remain separate |

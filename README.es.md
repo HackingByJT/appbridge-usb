@@ -51,8 +51,10 @@ Descarga el instalador o el ZIP portable para Windows x64 desde [GitHub Releases
 2. Abre `AppBridge.exe` y selecciona **Prepare components**. Este botón solicita la descarga oficial de scrcpy. Espera a que termine la verificación y extracción.
 3. Habilita la depuración USB en el teléfono, conecta un cable de datos, desbloquéalo y acepta la autorización para esta computadora.
 4. El teléfono aparece solo. Si no aparece, los pasos de la izquierda muestran cuál falta. Deja **One app** o elige **Whole phone** para ver la pantalla del propio teléfono, incluidas sus notificaciones. La lista de apps se carga sola, con las que instalaste primero; **Reload apps** la recarga. Escribe parte del nombre de la app o elígela en la lista.
-5. Revisa **Fullscreen**, **Turn phone screen off** y **Phone audio on this PC**, activadas inicialmente. **Restart app to apply scale** es opcional y comienza desactivada; fuerza la detención de la app seleccionada antes de abrirla y puede interrumpir trabajo sin guardar. No se aplica a **Whole phone**.
-6. Selecciona **Start USB session**. Cierra la ventana de la sesión para terminarla. Cerrar el lanzador deja en marcha una sesión que ya esté abierta.
+5. Revisa las opciones. **Turn phone screen off** y **Phone audio on this PC** empiezan activadas; **Fullscreen**, no. **Restart app to apply scale** es opcional y comienza desactivada; fuerza la detención de la app seleccionada antes de abrirla y puede interrumpir trabajo sin guardar. No se aplica a **Whole phone**.
+6. Selecciona **Start USB session**. La sesión ocupa el lugar de la ventana de Asoma. Ciérrala para terminar y volver a Asoma.
+
+**Copia y pega** con Ctrl+C y Ctrl+V. Ctrl+V en la ventana de la sesión pega lo que copiaste en el PC; el botón Pegar del teléfono solo lo tiene después de eso. Lo que copias en el teléfono llega enseguida al portapapeles del PC. Cualquier app que pueda leer el portapapeles puede leer ese texto, y algunas, como las de bancos, impiden pegar.
 
 F12 y Esc actúan sobre la ventana activa de la sesión. Esc sale de pantalla completa; no cierra la app ni termina la sesión. La interfaz de esta beta está en inglés.
 
@@ -80,7 +82,7 @@ El instalador y el ZIP de Asoma contienen ocho archivos: `AppBridge.exe`, `AppBr
 
 La descarga se hace directamente desde la release oficial; Asoma no aloja una recompilación de scrcpy. Una discrepancia del hash detiene la preparación. La carpeta local contiene scrcpy, ADB y sus bibliotecas, con licencias independientes; consulta [las atribuciones](THIRD_PARTY_NOTICES.md).
 
-La búsqueda de dispositivos utiliza comandos ADB locales. Los nombres de las apps los lee scrcpy, que copia su pequeño archivo de servidor al teléfono, igual que en una sesión. Si ADB no encuentra ningún teléfono, el programa lee de Windows la lista de dispositivos USB conectados para explicar el motivo; no guarda ni envía nada. El icono de la ventana de sesión se guarda en `%LOCALAPPDATA%\AppBridgeUSB\icons`. La beta no ofrece grabación ni sincronización automática del portapapeles. La depuración USB da a la computadora autorizada acceso considerable al teléfono: autoriza equipos de confianza y revoca la autorización desde el teléfono cuando deje de ser necesaria.
+La búsqueda de dispositivos utiliza comandos ADB locales. Los nombres de las apps los lee scrcpy, que copia su pequeño archivo de servidor al teléfono, igual que en una sesión. Si ADB no encuentra ningún teléfono, el programa lee de Windows la lista de dispositivos USB conectados para explicar el motivo; no guarda ni envía nada. El icono de la ventana de sesión se guarda en `%LOCALAPPDATA%\AppBridgeUSB\icons`. El portapapeles se comparte durante la sesión, como se explica arriba. La beta no ofrece grabación. La depuración USB da a la computadora autorizada acceso considerable al teléfono: autoriza equipos de confianza y revoca la autorización desde el teléfono cuando deje de ser necesaria.
 
 ## Instalación y eliminación
 

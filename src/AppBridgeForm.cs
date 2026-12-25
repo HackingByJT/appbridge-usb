@@ -35,7 +35,7 @@ namespace AppBridgeUsb
         private readonly Label statusTitle = new Label();
         private readonly Label statusDetail = new Label();
         private readonly ProgressBar progress = new ProgressBar();
-        private readonly Toggle fullscreen = new Toggle("&Fullscreen", true);
+        private readonly Toggle fullscreen = new Toggle("&Fullscreen", false);
         private readonly Toggle screenOff = new Toggle("Turn phone screen &off", true);
         private readonly Toggle audio = new Toggle("Phone &audio on this PC", true);
         private readonly Toggle restart = new Toggle("R&estart app to apply scale", false);
@@ -266,7 +266,7 @@ namespace AppBridgeUsb
 
         private Control BuildActions()
         {
-            TableLayoutPanel bar = Grid(2, new Padding(28, 16, 28, 18));
+            TableLayoutPanel bar = Grid(2, new Padding(28, 12, 28, 10));
             bar.BackColor = Color.White;
             bar.Paint += delegate(object sender, PaintEventArgs args) {
                 using (Pen pen = new Pen(Theme.Border)) args.Graphics.DrawLine(pen, 0, 0, bar.Width, 0);
@@ -280,7 +280,7 @@ namespace AppBridgeUsb
             bar.Controls.Add(statusTitle, 0, 0);
             bar.Controls.Add(statusDetail, 0, 1);
             SetUpButton(startSession, "&Start USB session");
-            startSession.Margin = new Padding(16, 2, 0, 2);
+            startSession.Margin = new Padding(16, 7, 0, 7);
             bar.Controls.Add(startSession, 1, 0);
             bar.SetRowSpan(startSession, 2);
             return bar;
@@ -408,6 +408,10 @@ namespace AppBridgeUsb
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wide, string text);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string type, string title);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
@@ -628,7 +632,7 @@ namespace AppBridgeUsb
                     player.Dispose();
                     throw;
                 }
-                SetStatus("Session running", "F12 enters fullscreen. Esc returns to a window. Close the session window to finish.", false);
+                SetStatus("Opening " + options.Title, "F12 enters fullscreen and Esc leaves it. Close its window to come back here.", false);
                 deviceHelp.Text = "Android API " + details.ApiLevel + (details.Display == null ? ", showing the phone's own screen" : ", virtual display " + details.Display.ToScrcpyValue());
             }
             catch (OperationCanceledException) { }
@@ -638,6 +642,34 @@ namespace AppBridgeUsb
                 ShowFailure("Could not start the session", error);
             }
             finally { busy = false; UpdateControls(); }
+            if (session != null) await GiveWayAsync(session, SessionTitle(options));
+        }
+
+        private static string SessionTitle(LaunchOptions options) { return options.Title + " - " + Brand.Name; }
+
+        // One window at a time: this one leaves when the session's appears and returns when it closes.
+        private async Task GiveWayAsync(Process player, string title)
+        {
+            IntPtr window;
+            do
+            {
+                await Task.Delay(100);
+                if (closing || !Object.ReferenceEquals(session, player)) return;
+                window = FindWindow(null, title);
+            } while (window == IntPtr.Zero || !IsWindowVisible(window));
+            if (GetForegroundWindow() == Handle) SetForegroundWindow(window);
+            Hide();
+        }
+
+        private void ComeBack()
+        {
+            if (Visible) return;
+            Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            // Windows may refuse to activate a window from the background; this still puts it in front.
+            TopMost = true;
+            TopMost = false;
+            Activate();
         }
 
         private static List<string> BuildSessionArguments(string serial, LaunchOptions options, DisplayMetrics display)
@@ -646,8 +678,8 @@ namespace AppBridgeUsb
                 "--serial=" + serial,
                 "--stay-awake", "--keep-active",
                 "--max-size=1920", "--max-fps=30", "--video-bit-rate=6M",
-                "--no-clipboard-autosync", "--background-color=000000",
-                "--window-title=" + options.Title + " - " + Brand.Name
+                "--background-color=000000",
+                "--window-title=" + SessionTitle(options)
             };
             // Without a display of its own, scrcpy shows the phone's screen.
             if (options.PackageName != null)
@@ -677,8 +709,9 @@ namespace AppBridgeUsb
                     player.Exited -= SessionExited;
                     player.Dispose();
                     UpdateControls();
+                    ComeBack();
                     if (code == 0)
-                        SetStatus("Session closed", "Your USB session has finished. You can start another session when ready.", false);
+                        SetStatus("Session closed", "Choose what to show next.", false);
                     else if (code == 2) // scrcpy's exit code for a lost device connection.
                         SetStatus("Phone disconnected", "Check the USB cable, unlock the phone and start a new session.", true);
                     else
@@ -812,7 +845,7 @@ namespace AppBridgeUsb
         {
             if (device != null)
             {
-                if (device.IsReady) return "Connected by USB. This beta needs Android 12 or newer.";
+                if (device.IsReady) return "Connected by USB. Ctrl+C and Ctrl+V copy and paste between the phone and this PC.";
                 switch (device.State)
                 {
                     case "unauthorized": return "Unlock the phone and accept \"Allow USB debugging\". If the prompt does not appear, unplug the cable and connect it again.";
@@ -850,11 +883,11 @@ namespace AppBridgeUsb
             else if (!device.IsReady)
                 SetStatus("Your phone needs attention", "The message under the phone list says what to do. This window updates by itself.", false);
             else if (modes.SecondPicked)
-                SetStatus("Ready to start", "Your phone's screen will open in its own window.", false);
+                SetStatus("Ready to start", "Your phone's screen takes the place of this window. Close it to come back here.", false);
             else if (PickedPackage.Length == 0)
                 SetStatus("Choose an app", "Type part of its name or pick it from the list.", false);
             else
-                SetStatus("Ready to start", PickedName + " will open in its own window.", false);
+                SetStatus("Ready to start", PickedName + " takes the place of this window. Close it to come back here.", false);
         }
 
         private void SetStatus(string title, string detail, bool error)

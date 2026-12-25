@@ -51,8 +51,10 @@ Download the Windows x64 installer or portable ZIP from [GitHub Releases](https:
 2. Open `AppBridge.exe` and select **Prepare components**. This explicitly requests the official scrcpy download. Wait for verification and extraction.
 3. Enable USB debugging on the phone, connect a USB data cable, unlock it and accept its authorization prompt for this computer.
 4. The phone appears by itself. The steps on the left show which one is missing if it does not. Leave **One app** selected, or choose **Whole phone** to see the phone's own screen, including its notifications. The app list loads by itself, with the apps you installed first; **Reload apps** reloads it. Type part of the app's name, or pick it from the list.
-5. Review **Fullscreen**, **Turn phone screen off** and **Phone audio on this PC**, which are enabled initially. **Restart app to apply scale** is optional and initially disabled; it force stops the selected app before launch and may interrupt unsaved work. It does not apply to **Whole phone**.
-6. Select **Start USB session**. Close the session window to end it. Closing the launcher leaves an existing session running.
+5. Review the options. **Turn phone screen off** and **Phone audio on this PC** are enabled initially; **Fullscreen** is not. **Restart app to apply scale** is optional and initially disabled; it force stops the selected app before launch and may interrupt unsaved work. It does not apply to **Whole phone**.
+6. Select **Start USB session**. The session takes the place of the Asoma window. Close it to end the session and return to Asoma.
+
+**Copy and paste** with Ctrl+C and Ctrl+V. Ctrl+V in the session window pastes what you copied on the PC; the phone's own Paste button only has it after that. What you copy on the phone reaches the PC clipboard at once. Any app that can read the clipboard can read that text, and some apps, such as banks, block pasting.
 
 F12 and Esc apply to the active session window. Esc leaves fullscreen; it does not close the app or end the session.
 
@@ -80,7 +82,7 @@ The Asoma installer and portable archive contain eight payload files: `AppBridge
 
 The download goes directly to the official upstream release; Asoma does not host a repackaged scrcpy build. A checksum mismatch stops preparation. The local runtime contains the scrcpy/ADB components and their supporting libraries, with separate upstream licensing; see [Third party notices](THIRD_PARTY_NOTICES.md).
 
-Device discovery uses local ADB commands. App names are read by scrcpy, which copies its small server file to the phone, as it does for a session. If ADB lists no phone, the launcher reads the list of connected USB devices from Windows to explain why; nothing is stored or sent. The session window's icon is saved in `%LOCALAPPDATA%\AppBridgeUSB\icons`. The beta does not offer recording or automatic clipboard synchronization. USB debugging gives the authorized computer significant access to the phone: authorize computers you trust and revoke authorization on the phone when it is no longer needed.
+Device discovery uses local ADB commands. App names are read by scrcpy, which copies its small server file to the phone, as it does for a session. If ADB lists no phone, the launcher reads the list of connected USB devices from Windows to explain why; nothing is stored or sent. The session window's icon is saved in `%LOCALAPPDATA%\AppBridgeUSB\icons`. The clipboard is shared during a session, as described above. The beta does not offer recording. USB debugging gives the authorized computer significant access to the phone: authorize computers you trust and revoke authorization on the phone when it is no longer needed.
 
 ## Installation and removal
 

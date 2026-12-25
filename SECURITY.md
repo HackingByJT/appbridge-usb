@@ -20,6 +20,6 @@ The Android rendering and audio engine is [scrcpy](https://github.com/Genymobile
 
 ## User controls
 
-USB debugging authorizes substantial access from the computer to the phone. Authorize trusted computers only and revoke authorizations from the phone when appropriate. Turning the panel off does not establish a security lock. Device audio can include other apps and notifications. The launcher does not provide recording or automatic clipboard synchronization.
+USB debugging authorizes substantial access from the computer to the phone. Authorize trusted computers only and revoke authorizations from the phone when appropriate. Turning the panel off does not establish a security lock. Device audio can include other apps and notifications. During a session the clipboard is shared: Ctrl+V sends the PC clipboard to the phone, and text copied on the phone reaches the PC. The launcher does not provide recording.
 
 Do not replace the pinned runtime with files from an untrusted download site. The beta checks the official archive's SHA-256 before preparing its runtime; a mismatch must stop preparation.

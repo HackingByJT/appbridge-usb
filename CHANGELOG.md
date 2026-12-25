@@ -7,6 +7,7 @@ The program is now called **Asoma**. Installing it over an earlier beta replaces
 ### Added
 
 - Whole phone: see and control the phone's own screen instead of a single app.
+- Copy and paste between the PC and the phone with Ctrl+C and Ctrl+V. Clipboard sharing used to be turned off.
 - A name, a logo and an icon for the program, its installer and the session window.
 - A phone character that rises, worries, smiles and follows the pointer as the connection changes. It stays still when Windows' animation effects are off.
 - A list of steps shows which link is missing: components, USB cable, USB debugging or app.
@@ -14,11 +15,13 @@ The program is now called **Asoma**. Installing it over an earlier beta replaces
 - When ADB lists no phone, the launcher asks Windows what is connected and says whether the cable, USB debugging or the USB driver needs attention.
 - Refresh devices restarts ADB when Windows sees the phone and ADB lists nothing.
 - Find an app by typing part of its name. The list shows the names seen on the phone next to each package ID.
-- CI checks how the app list is read, opens the launcher on Windows, prepares the components and keeps screenshots. No phone is involved.
+- CI checks how the app list is read, opens the launcher on Windows, prepares the components, runs a session with a simulated phone and keeps screenshots.
 
 ### Changed
 
 - The app list loads by itself when the phone is ready, with the apps you installed first. Entries that cannot be opened are left out.
+- One window at a time: the launcher leaves when a session opens and returns when it closes.
+- Sessions open in a window unless Fullscreen is selected.
 - Redesigned the launcher window. The app list grows with the window.
 - The session window is titled with the app's name.
 - Reconnecting the same phone keeps the chosen app.
@@ -32,7 +35,7 @@ The program is now called **Asoma**. Installing it over an earlier beta replaces
 - Show scrcpy's own error, without the device serial, when a session fails, and report a lost USB connection separately.
 - Let scrcpy choose a window size that fits the screen instead of forcing a height of 900 pixels.
 
-On a Galaxy S10+ (SM-G975U1, Android 12) the launcher detected the phone, listed its apps by name and opened three of them in their own window. Whole phone and the new design came later and have not been confirmed with a physical phone.
+On a Galaxy S10+ (SM-G975U1, Android 12) the launcher detected the phone, listed its apps by name and opened three of them in their own window. A later test confirmed the new design with another app. Whole phone, copy and paste and the single window have not been confirmed with a physical phone.
 
 ## 0.1.0-beta — 2026-10-24
 
