@@ -126,7 +126,7 @@ namespace AppBridgeUsb
 
         internal async Task<SessionDetails> ReadSessionDetailsAsync(string serial, string packageName, CancellationToken cancellationToken)
         {
-            if (!IsPackageName(packageName)) throw new InvalidOperationException("Enter a valid Android package, for example org.videolan.vlc.");
+            if (packageName != null && !IsPackageName(packageName)) throw new InvalidOperationException("Enter a valid Android package, for example org.videolan.vlc.");
             await RequireUsbDeviceAsync(serial, cancellationToken).ConfigureAwait(false);
             string apiText = await RunDeviceAsync(serial, new[] { "shell", "getprop", "ro.build.version.sdk" },
                 "read the Android version", cancellationToken).ConfigureAwait(false);
@@ -136,12 +136,14 @@ namespace AppBridgeUsb
             if (apiLevel < 31)
                 throw new InvalidOperationException("This beta requires Android 12 or newer (API 31). Choose a compatible USB device.");
 
+            if (packageName == null) return new SessionDetails { ApiLevel = apiLevel };
+
             // pm path reports a missing package as exit code 1 with no output at all.
             string packageOutput = await RunDeviceAsync(serial,
                 new[] { "shell", "pm", "path", "--user", "current", packageName }, "check the selected app", cancellationToken, true).ConfigureAwait(false);
             if (!packageOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Any(line => line.StartsWith("package:", StringComparison.Ordinal)))
-                throw new InvalidOperationException("That package is not installed for the current Android user. Select List apps and choose an installed app.");
+                throw new InvalidOperationException("That package is not installed for the current Android user. Select Reload apps and choose an installed app.");
 
             Task<string> size = RunDeviceAsync(serial, new[] { "shell", "wm", "size" }, "read the display size", cancellationToken);
             Task<string> density = RunDeviceAsync(serial, new[] { "shell", "wm", "density" }, "read the display density", cancellationToken);

@@ -1,6 +1,6 @@
-# Contributing to AppBridge USB
+# Contributing to Asoma
 
-Thank you for helping make a small USB launcher useful and understandable. AppBridge USB 0.1.0-beta is developed at [HackingByJT/appbridge-usb](https://github.com/HackingByJT/appbridge-usb). Downloads are available from the repository's [Releases page](https://github.com/HackingByJT/appbridge-usb/releases).
+Thank you for helping make a small USB launcher useful and understandable. Asoma 0.1.0-beta is developed at [HackingByJT/appbridge-usb](https://github.com/HackingByJT/appbridge-usb). Downloads are available from the repository's [Releases page](https://github.com/HackingByJT/appbridge-usb/releases).
 
 English and Spanish feedback are welcome. Use the repository's [issue tracker](https://github.com/HackingByJT/appbridge-usb/issues) for ordinary bugs, compatibility reports and suggestions. Follow [SECURITY.md](SECURITY.md) for security concerns.
 
@@ -8,7 +8,7 @@ English and Spanish feedback are welcome. Use the repository's [issue tracker](h
 
 Describe what you expected, what happened, and the shortest steps needed to reproduce it. Include:
 
-- AppBridge USB version and whether you used the installer or portable edition.
+- Asoma version and whether you used the installer or portable edition.
 - Windows version, phone model, Android version and manufacturer build if relevant.
 - Android package identifier and app version, when you can share them.
 - Selected fullscreen, panel, audio and restart options.

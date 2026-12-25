@@ -29,6 +29,9 @@ $referenceNames = @(
 )
 $compilerArguments = @('/nologo', '/noconfig', '/nostdlib+', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/utf8output')
 $compilerArguments += '/win32manifest:' + (Join-Path $projectRoot 'installer\app.manifest')
+$iconPath = Join-Path $projectRoot 'assets\asoma.ico'
+$compilerArguments += '/win32icon:' + $iconPath
+$compilerArguments += '/resource:' + $iconPath + ',asoma.ico'
 foreach ($referenceName in $referenceNames) {
     $referencePath = Join-Path $referenceDirectory $referenceName
     if (-not (Test-Path -LiteralPath $referencePath -PathType Leaf)) {
@@ -38,7 +41,7 @@ foreach ($referenceName in $referenceNames) {
 }
 
 # Keep both entry points separate. Do not replace these lists with a source glob.
-$guiSources = @('Program.cs', 'AppBridgeForm.cs', 'BridgeStrip.cs', 'AdbService.cs', 'AppCatalog.cs', 'UsbDiagnosis.cs', 'Models.cs', 'RuntimeManager.cs')
+$guiSources = @('Program.cs', 'AppBridgeForm.cs', 'Brand.cs', 'Stage.cs', 'Widgets.cs', 'AdbService.cs', 'AppCatalog.cs', 'UsbDiagnosis.cs', 'Models.cs', 'RuntimeManager.cs')
 $controllerSources = @('AppBridgeControls.cs')
 $sourceSets = @(
     @{ Name = 'AppBridge.exe'; Sources = $guiSources },

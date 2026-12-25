@@ -28,6 +28,15 @@ function Get-Names($window) {
     foreach ($element in $all) { try { $element.Current.Name } catch { } }
 }
 
+function Select-Button($window, [string]$name) {
+    $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $name
+    $button = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $byName)
+    if ($null -eq $button) { throw ('Button not found: ' + $name) }
+    # Windows PowerShell's automation client offers no Invoke pattern for these buttons; send BM_CLICK instead.
+    $clicked = [AppBridgeSmoke.Native]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+    if (-not $clicked) { throw ('Button could not be selected: ' + $name) }
+}
+
 function Wait-Name($window, [string]$pattern, [int]$seconds) {
     $limit = (Get-Date).AddSeconds($seconds)
     do {
@@ -66,17 +75,16 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $runtimeDirectory '.appbridge-runtime.txt'))) {
         Wait-Name $window 'Prepare the components to begin' 10
         Save-Screen '1-first-use'
-        $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Prepare components'
-        $button = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $byName)
-        if ($null -eq $button) { throw 'The Prepare components button was not found.' }
-        # Windows PowerShell's automation client offers no Invoke pattern for this button; send BM_CLICK instead.
-        $clicked = [AppBridgeSmoke.Native]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
-        if (-not $clicked) { throw 'The Prepare components button could not be selected.' }
+        Select-Button $window 'Prepare components'
     }
     Wait-Name $window 'Waiting for your phone' 150
     # This exact hint needs both an empty ADB list and a successful query of Windows' USB devices.
     Wait-Name $window 'Windows does not see a phone*' 20
     Save-Screen '2-no-phone'
+    Select-Button $window 'Whole phone'
+    Wait-Name $window 'Everything on your phone, live' 5
+    Start-Sleep -Milliseconds 700
+    Save-Screen '3-whole-phone'
     Write-Host 'App list read, launcher opened, components prepared, ADB and the USB diagnosis answered.'
 }
 finally {

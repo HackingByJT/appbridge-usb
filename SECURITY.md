@@ -1,6 +1,6 @@
 # Security policy
 
-AppBridge USB 0.1.0-beta is the current beta series. Security handling is best effort; there is no promised response time or established support period.
+Asoma 0.1.0-beta is the current beta series. Security handling is best effort; there is no promised response time or established support period.
 
 ## Reporting a vulnerability
 
@@ -14,9 +14,9 @@ A useful private report includes the affected version, impact, prerequisites, mi
 
 Relevant reports include unsafe download or archive handling, argument injection, unexpected process execution, unintended exposure of device data, excessive installer removal, and failures to keep input controls scoped to the session.
 
-Ordinary app incompatibility, protected video, subscription requirements and Android lock screens are not themselves AppBridge USB vulnerabilities. Report an actual bypass or data exposure privately if one is discovered.
+Ordinary app incompatibility, protected video, subscription requirements and Android lock screens are not themselves Asoma vulnerabilities. Report an actual bypass or data exposure privately if one is discovered.
 
-The Android rendering and audio engine is [scrcpy](https://github.com/Genymobile/scrcpy), downloaded separately from upstream. If a concern belongs to scrcpy, ADB, Windows or an Android app, follow that provider's security process. The AppBridge USB maintainer can assess whether the launcher also needs a change; no automatic upstream report is implied.
+The Android rendering and audio engine is [scrcpy](https://github.com/Genymobile/scrcpy), downloaded separately from upstream. If a concern belongs to scrcpy, ADB, Windows or an Android app, follow that provider's security process. The Asoma maintainer can assess whether the launcher also needs a change; no automatic upstream report is implied.
 
 ## User controls
 
