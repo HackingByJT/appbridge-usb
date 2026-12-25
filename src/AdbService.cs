@@ -35,25 +35,27 @@ namespace AppBridgeUsb
                 start.EnvironmentVariables.Remove(name);
         }
 
-        internal async Task<List<UsbDevice>> GetUsbDevicesAsync(CancellationToken cancellationToken)
+        internal async Task<UsbScan> ScanAsync(CancellationToken cancellationToken)
         {
             string output = await RunAsync(new[] { "devices", "-l" }, "find USB devices", cancellationToken).ConfigureAwait(false);
             List<UsbDevice> devices = new List<UsbDevice>();
             List<UsbDevice> unverified = new List<UsbDevice>();
+            bool listIsEmpty = true, wireless = false;
             foreach (string line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] fields = Regex.Split(line.Trim(), @"\s+");
                 if (fields.Length < 2 || fields[0] == "List" || fields[0].StartsWith("*", StringComparison.Ordinal)) continue;
+                listIsEmpty = false;
                 string transport = FindField(fields, "usb:");
-                if (fields[0].StartsWith("emulator-", StringComparison.Ordinal) ||
-                    fields[0].IndexOf(':') >= 0 || fields[0].IndexOf("_adb-tls-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                if (fields[1] != "device" && fields[1] != "unauthorized" && fields[1] != "offline") continue;
+                if (fields[0].StartsWith("emulator-", StringComparison.Ordinal)) continue;
+                if (fields[0].IndexOf(':') >= 0 || fields[0].IndexOf("_adb-tls-", StringComparison.OrdinalIgnoreCase) >= 0) { wireless = true; continue; }
                 string model = FindField(fields, "model:");
                 UsbDevice device = new UsbDevice {
                     Serial = fields[0], State = fields[1], Transport = transport,
                     Model = String.IsNullOrEmpty(model) ? "Android device" : model.Replace('_', ' ')
                 };
-                if (String.IsNullOrEmpty(transport)) unverified.Add(device);
+                // A phone that is not ready cannot start a session, so show it and verify USB once it is.
+                if (String.IsNullOrEmpty(transport) && device.IsReady) unverified.Add(device);
                 else devices.Add(device);
             }
             if (unverified.Count > 0)
@@ -73,11 +75,20 @@ namespace AppBridgeUsb
                     verified.Transport = "verified";
                     devices.Add(verified);
                 }
-                if (devices.Count == 0)
+                if (!devices.Any(device => device.IsReady))
                     throw new InvalidOperationException("ADB could not verify a physical USB phone. Connect one USB phone, unlock it and allow USB debugging, then refresh. Disconnect any other USB phones while authorizing it.");
             }
-            return devices.OrderBy(device => device.Model, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(device => device.Transport, StringComparer.Ordinal).ToList();
+            return new UsbScan {
+                AdbListIsEmpty = listIsEmpty, HasWireless = wireless,
+                Devices = devices.OrderBy(device => device.Model, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(device => device.Transport, StringComparer.Ordinal).ToList()
+            };
+        }
+
+        internal async Task StopServerAsync(CancellationToken cancellationToken)
+        {
+            try { await RunAsync(new[] { "kill-server" }, "restart", cancellationToken).ConfigureAwait(false); }
+            catch (InvalidOperationException) { /* No server was running; the next command starts one. */ }
         }
 
         internal async Task<List<string>> ListPackagesAsync(string serial, CancellationToken cancellationToken)
@@ -118,7 +129,7 @@ namespace AppBridgeUsb
 
         private async Task RequireUsbDeviceAsync(string serial, CancellationToken cancellationToken)
         {
-            List<UsbDevice> devices = await GetUsbDevicesAsync(cancellationToken).ConfigureAwait(false);
+            List<UsbDevice> devices = (await ScanAsync(cancellationToken).ConfigureAwait(false)).Devices;
             UsbDevice device = devices.FirstOrDefault(item => String.Equals(item.Serial, serial, StringComparison.Ordinal));
             if (device == null) throw new InvalidOperationException("The selected USB device is no longer connected. Reconnect the cable and select Refresh devices.");
             if (!device.IsReady)

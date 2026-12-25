@@ -2,8 +2,22 @@
 
 ## Unreleased
 
+### Added
+
+- A connection strip shows which link is missing: components, USB cable, USB debugging or app.
+- Phones appear, update and disappear without selecting Refresh devices.
+- When ADB lists no phone, the launcher asks Windows what is connected and says whether the cable, USB debugging or the USB driver needs attention.
+- Refresh devices restarts ADB when Windows sees the phone and ADB lists nothing.
+- CI opens the launcher on Windows, prepares the components and keeps screenshots. No phone is involved.
+
+### Changed
+
+- Reorganized the launcher window, with a readable disabled Start button and no component panel once they are ready.
+- Reconnecting the same phone keeps the chosen app.
+
 ### Fixed
 
+- Show phones that are still connecting or in a special mode instead of hiding them.
 - Declare .NET Framework 4.8 as the target so the component download can use the TLS versions enabled in Windows instead of TLS 1.0.
 - Say that a package is not installed instead of asking to unlock the phone.
 - Show scrcpy's own error, without the device serial, when a session fails, and report a lost USB connection separately.
