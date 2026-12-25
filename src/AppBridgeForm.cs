@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -21,10 +22,11 @@ namespace AppBridgeUsb
         private readonly ComboBox devices = new ComboBox();
         private readonly TextBox appSearch = new TextBox();
         private readonly ListBox appList = new ListBox();
-        private readonly Button prepare = new Button();
-        private readonly Button refresh = new Button();
-        private readonly Button listApps = new Button();
-        private readonly Button startSession = new Button();
+        private readonly ModeSwitch modes = new ModeSwitch("One app", "Whole phone");
+        private readonly PillButton prepare = new PillButton(true);
+        private readonly PillButton refresh = new PillButton(false);
+        private readonly PillButton listApps = new PillButton(false);
+        private readonly PillButton startSession = new PillButton(true);
         private readonly LinkLabel xuperProfile = new LinkLabel();
         private readonly LinkLabel driverHelp = new LinkLabel();
         private readonly Label runtimeDetail = new Label();
@@ -33,14 +35,15 @@ namespace AppBridgeUsb
         private readonly Label statusTitle = new Label();
         private readonly Label statusDetail = new Label();
         private readonly ProgressBar progress = new ProgressBar();
-        private readonly CheckBox fullscreen = new CheckBox();
-        private readonly CheckBox screenOff = new CheckBox();
-        private readonly CheckBox audio = new CheckBox();
-        private readonly CheckBox restart = new CheckBox();
+        private readonly Toggle fullscreen = new Toggle("&Fullscreen", true);
+        private readonly Toggle screenOff = new Toggle("Turn phone screen &off", true);
+        private readonly Toggle audio = new Toggle("Phone &audio on this PC", true);
+        private readonly Toggle restart = new Toggle("R&estart app to apply scale", false);
+        private readonly Font appFont = Theme.Strong(10F);
         private readonly ToolTip hints = new ToolTip();
         private readonly System.Windows.Forms.Timer watcher = new System.Windows.Forms.Timer { Interval = 3000 };
-        private BridgeStrip bridge;
-        private Control setup, body;
+        private readonly Stage stage = new Stage();
+        private Control setup, body, appView, phoneView;
         private bool busy, preparing, updating, closing, watching, scanFailed, usbChanged = true;
         private UsbFinding finding = UsbFinding.Unknown;
         private List<UsbDevice> shown = new List<UsbDevice>();
@@ -52,15 +55,16 @@ namespace AppBridgeUsb
         internal AppBridgeForm()
         {
             SuspendLayout();
-            Text = "AppBridge USB";
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
+            Text = Brand.Name + " " + Brand.Version;
+            Icon = Brand.LoadIcon() ?? Icon;
+            Font = Theme.Text(9.5F);
             ForeColor = Theme.Ink;
             BackColor = Theme.Canvas;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(940, 692);
-            MinimumSize = new Size(820, 560);
+            ClientSize = new Size(980, 648);
+            MinimumSize = new Size(860, 590);
             BuildInterface();
             WireEvents();
             ShowDevices(new List<UsbDevice>(), null);
@@ -72,222 +76,211 @@ namespace AppBridgeUsb
 
         private void BuildInterface()
         {
-            Panel scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Canvas };
-            Controls.Add(scroll);
-            TableLayoutPanel root = Grid(1, new Padding(24, 16, 24, 8));
-            root.Dock = DockStyle.Top;
-            root.AutoSize = true;
-            root.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            AddRow(root, BuildHeader(), 52);
-            bridge = new BridgeStrip(Font.FontFamily.Name) { Dock = DockStyle.Fill, Margin = Padding.Empty };
-            AddRow(root, bridge, 104);
-            setup = BuildSetup();
-            AddRow(root, setup, 0);
-            body = BuildBody();
-            AddRow(root, body, 0);
-            scroll.Controls.Add(root);
-            Controls.Add(BuildActions());
-        }
+            TableLayoutPanel columns = Grid(2, Padding.Empty);
+            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 312));
+            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            stage.Dock = DockStyle.Fill;
+            stage.Margin = Padding.Empty;
+            columns.Controls.Add(stage, 0, 0);
 
-        private Control BuildHeader()
-        {
-            TableLayoutPanel header = Grid(3, Padding.Empty);
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
-            header.Controls.Add(new BridgeMark { Size = new Size(36, 36), Margin = new Padding(0, 2, 0, 0) }, 0, 0);
-            Label title = Words("AppBridge USB", 17F, true);
-            title.TextAlign = ContentAlignment.MiddleLeft;
-            title.Margin = new Padding(0, 0, 0, 12);
-            header.Controls.Add(title, 1, 0);
-            Label version = Words("0.1.0 beta", 8.75F, false);
-            version.TextAlign = ContentAlignment.MiddleRight;
-            version.Margin = new Padding(0, 0, 0, 12);
-            header.Controls.Add(version, 2, 0);
-            return header;
+            TableLayoutPanel right = Grid(1, Padding.Empty);
+            right.BackColor = Theme.Canvas;
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            right.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+            // Setup and the normal view take turns in the same place.
+            Panel views = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+            views.Controls.Add(setup = BuildSetup());
+            views.Controls.Add(body = BuildBody());
+            right.Controls.Add(views, 0, 0);
+            right.Controls.Add(BuildActions(), 0, 1);
+            columns.Controls.Add(right, 1, 0);
+            Controls.Add(columns);
         }
 
         // Only visible until the components are ready.
         private Control BuildSetup()
         {
-            TableLayoutPanel card = Card(new Padding(0, 12, 0, 0));
-            card.AutoSize = true;
-            card.ColumnCount = 2;
-            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 14));
-            Style(runtimeDetail, 9F, false);
-            runtimeDetail.TextAlign = ContentAlignment.MiddleLeft;
-            card.Controls.Add(runtimeDetail, 0, 0);
-            StyleButton(prepare, "&Prepare components", true);
+            TableLayoutPanel panel = Grid(1, new Padding(48, 0, 48, 0));
+            panel.RowCount = 6;
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            foreach (int height in new[] { 44, 72, 46, 34 }) panel.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            panel.Controls.Add(Words("One download and you are set", 18F, true), 0, 1);
+            Style(runtimeDetail, 10.5F, false);
+            panel.Controls.Add(runtimeDetail, 0, 2);
+            SetUpButton(prepare, "&Prepare components");
             prepare.AccessibleName = "Prepare components";
-            prepare.Margin = new Padding(12, 0, 0, 0);
-            card.Controls.Add(prepare, 1, 0);
+            prepare.Dock = DockStyle.Left;
+            prepare.Width = 220;
+            panel.Controls.Add(prepare, 0, 3);
             progress.Dock = DockStyle.Fill;
-            progress.Margin = new Padding(0, 8, 0, 0);
+            progress.Margin = new Padding(0, 22, 0, 0);
             progress.AccessibleName = "Component preparation progress";
-            card.Controls.Add(progress, 0, 1);
-            card.SetColumnSpan(progress, 2);
+            panel.Controls.Add(progress, 0, 4);
             hints.SetToolTip(prepare, "Download scrcpy 5.0.1 from its official release and verify its SHA-256 checksum.");
-            return card;
+            return panel;
         }
 
         private Control BuildBody()
         {
-            TableLayoutPanel panel = Grid(2, Padding.Empty);
-            panel.Margin = new Padding(0, 12, 0, 0);
-            panel.AutoSize = true;
-            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 392));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
-            TableLayoutPanel inputs = Grid(1, Padding.Empty);
-            inputs.Margin = new Padding(0, 0, 12, 0);
-            inputs.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
-            inputs.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            inputs.Controls.Add(BuildDevice(), 0, 0);
-            inputs.Controls.Add(BuildPackage(), 0, 1);
-            panel.Controls.Add(inputs, 0, 0);
-            panel.Controls.Add(BuildOptions(), 1, 0);
+            TableLayoutPanel panel = Grid(1, new Padding(28, 22, 28, 12));
+            foreach (int height in new[] { 44, 84 }) panel.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
+            modes.Dock = DockStyle.Fill;
+            modes.Margin = Padding.Empty;
+            modes.AccessibleName = "What to show";
+            panel.Controls.Add(modes, 0, 0);
+            panel.Controls.Add(BuildDevice(), 0, 1);
+            Panel choice = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+            choice.Controls.Add(appView = BuildApps());
+            choice.Controls.Add(phoneView = BuildWholePhone());
+            panel.Controls.Add(choice, 0, 2);
+            panel.Controls.Add(BuildOptions(), 0, 3);
             return panel;
         }
 
         private Control BuildDevice()
         {
+            TableLayoutPanel row = Grid(2, new Padding(0, 14, 0, 0));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
+            row.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             devices.DropDownStyle = ComboBoxStyle.DropDownList;
             devices.AccessibleName = "USB device";
-            StyleButton(refresh, "&Refresh devices", false);
+            devices.Dock = DockStyle.Fill;
+            devices.Margin = new Padding(0, 3, 10, 0);
+            row.Controls.Add(devices, 0, 0);
+            SetUpButton(refresh, "&Refresh devices");
+            row.Controls.Add(refresh, 1, 0);
+            Style(deviceHelp, 9F, false);
+            deviceHelp.Margin = new Padding(0, 5, 0, 0);
+            row.Controls.Add(deviceHelp, 0, 1);
+            row.SetColumnSpan(deviceHelp, 2);
             Style(driverHelp, "Get the USB driver");
             driverHelp.Visible = false;
+            driverHelp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            driverHelp.Margin = new Padding(0, 5, 0, 0);
+            row.Controls.Add(driverHelp, 1, 1);
             hints.SetToolTip(driverHelp, "Open Android's list of manufacturer USB drivers in your browser.");
-            return InputCard("Phone", devices, refresh, deviceHelp, driverHelp, new Padding(0, 0, 0, 12));
+            return row;
         }
 
-        private Control BuildPackage()
+        private Control BuildApps()
         {
+            TableLayoutPanel panel = Grid(2, new Padding(0, 6, 0, 0));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             appSearch.MaxLength = 255;
+            appSearch.BorderStyle = BorderStyle.None;
+            appSearch.BackColor = Color.White;
             appSearch.AccessibleName = "Find an app by name";
+            appSearch.HandleCreated += delegate {
+                const int SetCueBanner = 0x1501;
+                try { SendMessage(appSearch.Handle, SetCueBanner, new IntPtr(1), "Find an app by name"); }
+                catch (EntryPointNotFoundException) { }
+                catch (DllNotFoundException) { }
+            };
+            Frame search = new Frame(appSearch, true) { Margin = new Padding(0, 0, 10, 0) };
+            panel.Controls.Add(search, 0, 0);
+            SetUpButton(listApps, "Re&load apps");
+            hints.SetToolTip(listApps, "Read the list of apps from the phone again.");
+            hints.SetToolTip(appSearch, "Type part of an app's name.");
+            panel.Controls.Add(listApps, 1, 0);
+
             appList.AccessibleName = "Installed apps";
             appList.IntegralHeight = false;
-            appList.BorderStyle = BorderStyle.FixedSingle;
+            appList.BorderStyle = BorderStyle.None;
             appList.DrawMode = DrawMode.OwnerDrawFixed;
-            appList.ItemHeight = Font.Height + 6;
+            appList.ItemHeight = (int)(38 * Theme.Scale);
             appList.DrawItem += DrawApp;
-            StyleButton(listApps, "&List apps", false);
-            Style(xuperProfile, "Use XuperTV");
-            xuperProfile.Visible = false;
-            hints.SetToolTip(xuperProfile, "Select the XuperTV package already installed on this phone.");
-            hints.SetToolTip(listApps, "Read the list of apps from the phone again.");
+            Frame list = new Frame(appList, false) { Margin = new Padding(0, 10, 0, 0) };
+            panel.Controls.Add(list, 0, 1);
+            panel.SetColumnSpan(list, 2);
 
-            TableLayoutPanel card = Card(Padding.Empty);
-            AddInput(card, "Find an app by name", appSearch, listApps);
-            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-            appList.Dock = DockStyle.Fill;
-            appList.Margin = new Padding(0, 4, 0, 0);
-            AddWide(card, appList, 2);
             Style(packageHelp, 9F, false);
             packageHelp.Margin = new Padding(0, 6, 8, 0);
-            card.Controls.Add(packageHelp, 0, 3);
+            panel.Controls.Add(packageHelp, 0, 2);
+            Style(xuperProfile, "Use XuperTV");
+            xuperProfile.Visible = false;
             xuperProfile.Margin = new Padding(0, 6, 0, 0);
             xuperProfile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            card.Controls.Add(xuperProfile, 1, 3);
-            return card;
+            hints.SetToolTip(xuperProfile, "Select the XuperTV package already installed on this phone.");
+            panel.Controls.Add(xuperProfile, 1, 2);
+            return panel;
+        }
+
+        private Control BuildWholePhone()
+        {
+            TableLayoutPanel panel = Grid(1, new Padding(0, 6, 0, 0));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            panel.Controls.Add(Words("Everything on your phone, live", 15F, true), 0, 0);
+            panel.Controls.Add(Words("See and control the phone's own screen: home, camera, settings and every app.\n\n" +
+                "What you do here happens on the phone. Your notifications and messages will be visible on this PC.", 10.5F, false), 0, 1);
+            return panel;
         }
 
         private void DrawApp(object sender, DrawItemEventArgs args)
         {
-            args.DrawBackground();
             if (args.Index < 0) return;
             InstalledApp app = (InstalledApp)appList.Items[args.Index];
-            bool selected = (args.State & DrawItemState.Selected) != 0;
-            Color ink = selected ? args.ForeColor : appList.Enabled ? Theme.Ink : Theme.Muted;
-            const TextFormatFlags Format = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            Graphics g = args.Graphics;
+            float s = Theme.Scale;
             Rectangle row = args.Bounds;
-            int name = app.HasName ? row.Width / 2 : row.Width;
-            TextRenderer.DrawText(args.Graphics, app.Name, appList.Font, new Rectangle(row.X, row.Y, name, row.Height), ink, Format);
+            using (SolidBrush paper = new SolidBrush(Color.White)) g.FillRectangle(paper, row);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            if ((args.State & DrawItemState.Selected) != 0)
+                Theme.Fill(g, appList.Enabled ? Theme.Yolk : Theme.YolkPale, new RectangleF(row.X + s, row.Y + s, row.Width - 2 * s, row.Height - 2 * s), 8 * s);
+            Color ink = appList.Enabled ? Theme.Ink : Theme.Muted;
+            const TextFormatFlags Format = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            int left = row.X + (int)(10 * s), width = row.Right - (int)(8 * s) - left, name = app.HasName ? width * 55 / 100 : width;
+            TextRenderer.DrawText(g, app.Name, appFont, new Rectangle(left, row.Y, name, row.Height), ink, Format);
             if (app.HasName)
-                TextRenderer.DrawText(args.Graphics, app.Package, packageHelp.Font, new Rectangle(row.X + name, row.Y, row.Width - name, row.Height),
-                    selected ? ink : Theme.Muted, Format);
-            args.DrawFocusRectangle();
-        }
-
-        private static Control InputCard(string title, ComboBox input, Button button, Label help, LinkLabel link, Padding margin)
-        {
-            TableLayoutPanel card = Card(margin);
-            AddInput(card, title, input, button);
-            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            Style(help, 9F, false);
-            help.Margin = new Padding(0, 6, 0, 0);
-            AddWide(card, help, 2);
-            AddWide(card, link, 3);
-            return card;
-        }
-
-        // The title row, then a field with its button.
-        private static void AddInput(TableLayoutPanel card, string title, Control input, Button button)
-        {
-            card.ColumnCount = 2;
-            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-            AddWide(card, Words(title, 11F, true), 0);
-            input.Dock = DockStyle.Fill;
-            input.Margin = new Padding(0, 3, 8, 3);
-            card.Controls.Add(input, 0, 1);
-            button.Margin = new Padding(0, 1, 0, 1);
-            card.Controls.Add(button, 1, 1);
+                TextRenderer.DrawText(g, app.Package, packageHelp.Font, new Rectangle(left + name, row.Y, width - name, row.Height),
+                    (args.State & DrawItemState.Selected) != 0 ? ink : Theme.Muted, Format | TextFormatFlags.Right);
         }
 
         private Control BuildOptions()
         {
-            TableLayoutPanel card = Card(Padding.Empty);
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-            for (int i = 0; i < 4; i++) card.RowStyles.Add(new RowStyle(SizeType.Absolute, 29));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            AddWide(card, Words("Session options", 11F, true), 0);
-            StyleOption(fullscreen, "&Fullscreen", true);
-            StyleOption(screenOff, "Turn phone screen &off", true);
-            StyleOption(audio, "Forward device &audio", true);
-            StyleOption(restart, "R&estart app to apply scale", false);
-            AddWide(card, fullscreen, 1);
-            AddWide(card, screenOff, 2);
-            AddWide(card, audio, 3);
-            AddWide(card, restart, 4);
-            Label audioHint = Words("Audio includes everything the phone plays, not only this app.", 9F, false);
-            audioHint.Margin = new Padding(0, 8, 0, 0);
-            AddWide(card, audioHint, 5);
-            Label keys = Words("While the app is open:\nF12 enters fullscreen.\nEsc returns to a window.\nClose the window to finish.", 9F, false);
-            keys.TextAlign = ContentAlignment.BottomLeft;
-            AddWide(card, keys, 6);
-            hints.SetToolTip(screenOff, "Turn off the physical phone panel while the virtual display stays active.");
+            TableLayoutPanel grid = Grid(2, new Padding(0, 10, 0, 0));
+            for (int i = 0; i < 2; i++)
+            {
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+                grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            }
+            grid.Controls.Add(fullscreen, 0, 0);
+            grid.Controls.Add(audio, 1, 0);
+            grid.Controls.Add(screenOff, 0, 1);
+            grid.Controls.Add(restart, 1, 1);
+            hints.SetToolTip(fullscreen, "F12 enters fullscreen and Esc leaves it at any time.");
+            hints.SetToolTip(screenOff, "Turn off the physical phone panel while you use it from here.");
             hints.SetToolTip(restart, "Force-stop the selected app before launching it so the new display scale takes effect. Unsaved app work may be lost.");
-            hints.SetToolTip(audio, "Audio availability depends on Android and the app.");
-            return card;
+            hints.SetToolTip(audio, "Includes everything the phone plays. Audio availability depends on Android and the app.");
+            return grid;
         }
 
         private Control BuildActions()
         {
-            TableLayoutPanel bar = Grid(2, new Padding(24, 14, 24, 14));
-            bar.Dock = DockStyle.Bottom;
-            bar.Height = 92;
+            TableLayoutPanel bar = Grid(2, new Padding(28, 16, 28, 18));
             bar.BackColor = Color.White;
             bar.Paint += delegate(object sender, PaintEventArgs args) {
                 using (Pen pen = new Pen(Theme.Border)) args.Graphics.DrawLine(pen, 0, 0, bar.Width, 0);
             };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 206));
-            bar.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 188));
+            bar.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
             bar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Style(statusTitle, 11F, true);
             Style(statusDetail, 9F, false);
             bar.Controls.Add(statusTitle, 0, 0);
             bar.Controls.Add(statusDetail, 0, 1);
-            StyleButton(startSession, "&Start USB session", true);
-            startSession.Margin = new Padding(16, 6, 0, 6);
+            SetUpButton(startSession, "&Start USB session");
+            startSession.Margin = new Padding(16, 2, 0, 2);
             bar.Controls.Add(startSession, 1, 0);
             bar.SetRowSpan(startSession, 2);
             return bar;
@@ -296,32 +289,6 @@ namespace AppBridgeUsb
         private static TableLayoutPanel Grid(int columns, Padding padding)
         {
             return new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = columns, Margin = Padding.Empty, Padding = padding };
-        }
-
-        private static TableLayoutPanel Card(Padding margin)
-        {
-            TableLayoutPanel card = Grid(1, new Padding(16, 12, 16, 12));
-            card.Margin = margin;
-            card.BackColor = Color.White;
-            card.Paint += delegate(object sender, PaintEventArgs args) {
-                using (Pen pen = new Pen(Theme.Border))
-                    args.Graphics.DrawRectangle(pen, 0, 0, card.ClientSize.Width - 1, card.ClientSize.Height - 1);
-            };
-            card.Resize += delegate { card.Invalidate(); };
-            return card;
-        }
-
-        // A height of 0 lets the row follow its content and collapse when that is hidden.
-        private static void AddRow(TableLayoutPanel grid, Control control, int height)
-        {
-            grid.RowStyles.Add(height == 0 ? new RowStyle(SizeType.AutoSize) : new RowStyle(SizeType.Absolute, height));
-            grid.Controls.Add(control, 0, grid.RowStyles.Count - 1);
-        }
-
-        private static void AddWide(TableLayoutPanel grid, Control control, int row)
-        {
-            grid.Controls.Add(control, 0, row);
-            grid.SetColumnSpan(control, grid.ColumnCount);
         }
 
         private static Label Words(string text, float size, bool strong)
@@ -337,43 +304,24 @@ namespace AppBridgeUsb
             label.Margin = Padding.Empty;
             label.UseMnemonic = false;
             label.ForeColor = strong ? Theme.Ink : Theme.Muted;
-            label.Font = new Font(strong ? "Segoe UI Semibold" : "Segoe UI", size);
+            label.Font = strong ? Theme.Strong(size) : Theme.Text(size);
             label.AccessibleRole = AccessibleRole.StaticText;
         }
 
         private static void Style(LinkLabel link, string text)
         {
             link.Text = text;
-            link.LinkColor = link.VisitedLinkColor = Theme.Accent;
+            link.LinkColor = link.VisitedLinkColor = Theme.Screen;
             link.ActiveLinkColor = Theme.Ink;
             link.AutoSize = true;
             link.Margin = Padding.Empty;
         }
 
-        private static void StyleButton(Button button, string text, bool primary)
+        private static void SetUpButton(Button button, string text)
         {
             button.Text = text;
             button.Dock = DockStyle.Fill;
-            button.FlatStyle = FlatStyle.Flat;
-            button.UseVisualStyleBackColor = false;
-            button.Cursor = Cursors.Hand;
-            // Windows draws disabled text in dark grey, unreadable on the accent colour.
-            EventHandler paint = delegate {
-                bool filled = primary && button.Enabled;
-                button.BackColor = filled ? Theme.Accent : button.Enabled ? Color.White : Theme.Canvas;
-                button.ForeColor = filled ? Color.White : Theme.Ink;
-                button.FlatAppearance.BorderColor = filled ? Theme.Accent : Theme.Border;
-            };
-            button.EnabledChanged += paint;
-            paint(button, EventArgs.Empty);
-        }
-
-        private static void StyleOption(CheckBox option, string text, bool selected)
-        {
-            option.Text = text;
-            option.Checked = selected;
-            option.Dock = DockStyle.Fill;
-            option.Margin = Padding.Empty;
+            button.Margin = Padding.Empty;
         }
 
         private void WireEvents()
@@ -405,6 +353,11 @@ namespace AppBridgeUsb
                 ApplyIdleStatus();
                 await ListAppsOnceAsync();
             };
+            modes.Changed += delegate {
+                appView.Visible = !modes.SecondPicked;
+                phoneView.Visible = modes.SecondPicked;
+                AppPicked();
+            };
             appSearch.TextChanged += delegate {
                 if (updating) return;
                 // Typing picks the best match; clearing the search keeps the app already picked.
@@ -435,8 +388,28 @@ namespace AppBridgeUsb
                     session = null;
                 }
             };
-            FormClosed += delegate { hints.Dispose(); watcher.Dispose(); };
+            FormClosed += delegate { hints.Dispose(); watcher.Dispose(); appFont.Dispose(); };
         }
+
+        // On Windows 11 the title bar takes the colour of the stage.
+        protected override void OnHandleCreated(EventArgs args)
+        {
+            base.OnHandleCreated(args);
+            const int CaptionColor = 35, TextColor = 36;
+            int yolk = ColorTranslator.ToWin32(Theme.Yolk), ink = ColorTranslator.ToWin32(Theme.Ink);
+            try
+            {
+                DwmSetWindowAttribute(Handle, CaptionColor, ref yolk, 4);
+                DwmSetWindowAttribute(Handle, TextColor, ref ink, 4);
+            }
+            catch (EntryPointNotFoundException) { }
+            catch (DllNotFoundException) { }
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wide, string text);
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
         protected override void WndProc(ref Message message)
         {
@@ -618,19 +591,19 @@ namespace AppBridgeUsb
             UsbDevice device = SelectedDevice;
             if (closing || busy || session != null || device == null || !device.IsReady || !runtime.IsReady) return;
             LaunchOptions options = new LaunchOptions {
-                PackageName = PickedPackage, Fullscreen = fullscreen.Checked,
-                ScreenOff = screenOff.Checked, Audio = audio.Checked, RestartApp = restart.Checked
+                PackageName = modes.SecondPicked ? null : PickedPackage, Title = PickedName, Fullscreen = fullscreen.Checked,
+                ScreenOff = screenOff.Checked, Audio = audio.Checked, RestartApp = restart.Checked && !modes.SecondPicked
             };
             busy = true;
             UpdateControls();
-            SetStatus("Checking your phone and app", "Reading the current display size and density for the virtual display.", false);
+            SetStatus("Checking your phone", "The window opens in a moment. Keep the phone unlocked.", false);
             try
             {
                 SessionDetails details = await new AdbService(runtime.AdbPath).ReadSessionDetailsAsync(device.Serial, options.PackageName, lifetime.Token);
                 if (closing) return;
                 string controller = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "AppBridgeControls.exe");
                 if (!File.Exists(controller))
-                    throw new InvalidOperationException("AppBridgeControls.exe is missing. Reinstall AppBridge USB or extract the complete portable ZIP.");
+                    throw new InvalidOperationException("AppBridgeControls.exe is missing. Reinstall " + Brand.Name + " or extract the complete portable ZIP.");
                 List<string> arguments = BuildSessionArguments(device.Serial, options, details.Display);
                 arguments.Insert(0, runtime.ScrcpyPath);
                 Process player = new Process();
@@ -639,6 +612,8 @@ namespace AppBridgeUsb
                 };
                 AdbService.UseLocalServer(player.StartInfo);
                 player.StartInfo.EnvironmentVariables["ADB"] = runtime.AdbPath;
+                string icons = Brand.PrepareSessionIcons(runtime.ToolsDirectory);
+                if (icons != null) player.StartInfo.EnvironmentVariables["SCRCPY_ICON_DIR"] = icons;
                 player.EnableRaisingEvents = true;
                 player.Exited += SessionExited;
                 session = player;
@@ -654,7 +629,7 @@ namespace AppBridgeUsb
                     throw;
                 }
                 SetStatus("Session running", "F12 enters fullscreen. Esc returns to a window. Close the session window to finish.", false);
-                deviceHelp.Text = "Android API " + details.ApiLevel + ", virtual display " + details.Display.ToScrcpyValue();
+                deviceHelp.Text = "Android API " + details.ApiLevel + (details.Display == null ? ", showing the phone's own screen" : ", virtual display " + details.Display.ToScrcpyValue());
             }
             catch (OperationCanceledException) { }
             catch (Exception error)
@@ -669,13 +644,18 @@ namespace AppBridgeUsb
         {
             List<string> arguments = new List<string> {
                 "--serial=" + serial,
-                "--new-display=" + display.ToScrcpyValue(),
-                "--start-app=" + (options.RestartApp ? "+" : "") + options.PackageName,
-                "--no-vd-system-decorations", "--stay-awake", "--keep-active",
+                "--stay-awake", "--keep-active",
                 "--max-size=1920", "--max-fps=30", "--video-bit-rate=6M",
                 "--no-clipboard-autosync", "--background-color=000000",
-                "--window-title=AppBridge USB"
+                "--window-title=" + options.Title + " - " + Brand.Name
             };
+            // Without a display of its own, scrcpy shows the phone's screen.
+            if (options.PackageName != null)
+            {
+                arguments.Add("--new-display=" + display.ToScrcpyValue());
+                arguments.Add("--start-app=" + (options.RestartApp ? "+" : "") + options.PackageName);
+                arguments.Add("--no-vd-system-decorations");
+            }
             if (options.Fullscreen) arguments.Add("--fullscreen");
             if (options.ScreenOff) arguments.Add("--turn-screen-off");
             arguments.Add(options.Audio ? "--audio-source=output" : "--no-audio");
@@ -722,7 +702,7 @@ namespace AppBridgeUsb
                 return AdbService.IsPackageName(typed) ? typed : "";
             }
         }
-        private string PickedName { get { return PickedApp != null ? PickedApp.Name : PickedPackage; } }
+        private string PickedName { get { return modes.SecondPicked ? "Whole phone" : PickedApp != null ? PickedApp.Name : PickedPackage; } }
 
         private void AppPicked()
         {
@@ -764,7 +744,7 @@ namespace AppBridgeUsb
             if (apps.Count == 0) packageHelp.Text = "Your apps are listed when the phone is ready.";
             else if (found.Count == 0) packageHelp.Text = "No app matches. Apps in Secure Folder or a work profile are not listed.";
             else if (text.Length > 0) packageHelp.Text = found.Count == 1 ? "1 match." : found.Count + " matches.";
-            else if (!apps.Any(app => app.HasName)) packageHelp.Text = "Names could not be read. Select List apps to try again.";
+            else if (!apps.Any(app => app.HasName)) packageHelp.Text = "Names could not be read. Select Reload apps to try again.";
             else packageHelp.Text = apps.Count(app => !app.IsSystem) + " apps you installed, then " + apps.Count(app => app.IsSystem) + " from the system.";
         }
 
@@ -775,28 +755,31 @@ namespace AppBridgeUsb
             bool idle = !busy && session == null;
             UsbDevice device = SelectedDevice;
             bool usable = ready && device != null && device.IsReady;
-            bool named = PickedPackage.Length > 0;
+            bool named = modes.SecondPicked || PickedPackage.Length > 0;
             setup.Visible = !ready;
             body.Visible = ready;
             prepare.Enabled = idle && !ready;
             prepare.Text = preparing ? "Preparing..." : "&Prepare components";
             progress.Visible = preparing;
             if (!preparing)
-                runtimeDetail.Text = "Download scrcpy 5.0.1 once from its official release. AppBridge USB checks the file before using it.";
+                runtimeDetail.Text = Brand.Name + " uses scrcpy to show your phone. It is downloaded once from its official release and checked before use.";
             devices.Enabled = idle && ready && shown.Count > 0;
             refresh.Enabled = idle && ready;
             appSearch.Enabled = appList.Enabled = idle && usable;
             listApps.Enabled = idle && usable;
             xuperProfile.Enabled = idle && usable;
-            fullscreen.Enabled = screenOff.Enabled = audio.Enabled = restart.Enabled = idle;
+            modes.Enabled = fullscreen.Enabled = screenOff.Enabled = audio.Enabled = idle;
+            restart.Enabled = idle && !modes.SecondPicked;
             startSession.Enabled = idle && usable && named;
             startSession.Text = session != null ? "Session running" : busy && !preparing ? "Please wait..." : "&Start USB session";
             driverHelp.Visible = ready && device == null && finding == UsbFinding.DriverProblem;
             if (session == null) deviceHelp.Text = PhoneHint(device);
 
-            bridge.SetLink(0, ready ? LinkState.Done : preparing ? LinkState.Next : LinkState.Blocked, ready ? "Ready" : preparing ? "Preparing" : "Not prepared");
+            stage.Mood = session != null ? Mood.Happy : busy ? Mood.Working : !ready ? Mood.Searching : usable ? named ? Mood.Eager : Mood.Awake
+                : device != null || finding == UsbFinding.DebuggingOff || finding == UsbFinding.DriverProblem || finding == UsbFinding.AdbSilent ? Mood.Worried : Mood.Searching;
+            stage.SetLink(0, ready ? LinkState.Done : preparing ? LinkState.Next : LinkState.Blocked, ready ? "Ready" : preparing ? "Preparing" : "Not prepared");
             UpdatePhoneLinks(ready, device);
-            bridge.SetLink(3, !usable ? LinkState.Waiting : named ? LinkState.Done : LinkState.Next,
+            stage.SetLink(3, !usable ? LinkState.Waiting : named ? LinkState.Done : LinkState.Next,
                 named ? PickedName : usable ? "Choose an app" : "");
         }
 
@@ -821,8 +804,8 @@ namespace AppBridgeUsb
                 debugging = LinkState.Waiting;
                 debuggingDetail = "";
             }
-            bridge.SetLink(1, cable, cableDetail);
-            bridge.SetLink(2, debugging, debuggingDetail);
+            stage.SetLink(1, cable, cableDetail);
+            stage.SetLink(2, debugging, debuggingDetail);
         }
 
         private string PhoneHint(UsbDevice device)
@@ -863,9 +846,11 @@ namespace AppBridgeUsb
             if (!runtime.IsReady)
                 SetStatus("Prepare the components to begin", "This one-time download gives the app the tools it needs to reach your phone.", false);
             else if (device == null)
-                SetStatus("Waiting for your phone", "It appears here by itself once it is connected. The Phone section shows what to check.", false);
+                SetStatus("Waiting for your phone", "It appears by itself once it is connected. The message under the phone list says what to check.", false);
             else if (!device.IsReady)
-                SetStatus("Your phone needs attention", "The Phone section shows what to do. This window updates by itself.", false);
+                SetStatus("Your phone needs attention", "The message under the phone list says what to do. This window updates by itself.", false);
+            else if (modes.SecondPicked)
+                SetStatus("Ready to start", "Your phone's screen will open in its own window.", false);
             else if (PickedPackage.Length == 0)
                 SetStatus("Choose an app", "Type part of its name or pick it from the list.", false);
             else
@@ -893,32 +878,6 @@ namespace AppBridgeUsb
                 : error.Message;
             SetStatus(title, message, true);
             hints.SetToolTip(statusDetail, message);
-        }
-
-        private sealed class BridgeMark : Control
-        {
-            internal BridgeMark()
-            {
-                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
-                AccessibleRole = AccessibleRole.Graphic;
-                AccessibleName = "AppBridge USB";
-            }
-
-            protected override void OnPaint(PaintEventArgs args)
-            {
-                base.OnPaint(args);
-                float scale = Math.Min(Width, Height) / 48F;
-                args.Graphics.ScaleTransform(scale, scale);
-                args.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (SolidBrush background = new SolidBrush(Theme.Accent)) args.Graphics.FillRectangle(background, 0, 0, 48, 48);
-                using (Pen pen = new Pen(Color.White, 2))
-                {
-                    args.Graphics.DrawRectangle(pen, 10, 10, 14, 28);
-                    args.Graphics.DrawRectangle(pen, 28, 15, 11, 18);
-                    args.Graphics.DrawLine(pen, 24, 24, 28, 24);
-                    args.Graphics.DrawLine(pen, 14, 33, 20, 33);
-                }
-            }
         }
     }
 }

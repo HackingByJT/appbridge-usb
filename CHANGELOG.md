@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+The program is now called **Asoma**. Installing it over an earlier beta replaces the old shortcuts and keeps the downloaded components.
+
 ### Added
 
-- A connection strip shows which link is missing: components, USB cable, USB debugging or app.
+- Whole phone: see and control the phone's own screen instead of a single app.
+- A name, a logo and an icon for the program, its installer and the session window.
+- A phone character that rises, worries, smiles and follows the pointer as the connection changes. It stays still when Windows' animation effects are off.
+- A list of steps shows which link is missing: components, USB cable, USB debugging or app.
 - Phones appear, update and disappear without selecting Refresh devices.
 - When ADB lists no phone, the launcher asks Windows what is connected and says whether the cable, USB debugging or the USB driver needs attention.
 - Refresh devices restarts ADB when Windows sees the phone and ADB lists nothing.
@@ -14,7 +19,8 @@
 ### Changed
 
 - The app list loads by itself when the phone is ready, with the apps you installed first. Entries that cannot be opened are left out.
-- Reorganized the launcher window, with a readable disabled Start button and no component panel once they are ready.
+- Redesigned the launcher window. The app list grows with the window.
+- The session window is titled with the app's name.
 - Reconnecting the same phone keeps the chosen app.
 
 ### Fixed
@@ -26,7 +32,7 @@
 - Show scrcpy's own error, without the device serial, when a session fails, and report a lost USB connection separately.
 - Let scrcpy choose a window size that fits the screen instead of forcing a height of 900 pixels.
 
-On a Galaxy S10+ (SM-G975U1, Android 12) the launcher detected the phone, listed its apps and opened two of them in their own window. The app names and search came later and have not been confirmed with a physical phone.
+On a Galaxy S10+ (SM-G975U1, Android 12) the launcher detected the phone, listed its apps by name and opened three of them in their own window. Whole phone and the new design came later and have not been confirmed with a physical phone.
 
 ## 0.1.0-beta — 2026-10-24
 

@@ -73,6 +73,7 @@ try {
         '/V3', '/WX', '/NOCONFIG', '/INPUTCHARSET', 'UTF8',
         ('/DAPP_VERSION=' + $Version), ('/DAPP_VERSION_NUMERIC=' + $numericVersion),
         ('/DPAYLOAD_DIR=' + $stagingDirectory), ('/DOUTPUT_FILE=' + $installerPath),
+        ('/DICON_FILE=' + (Join-Path $projectRoot 'assets\asoma.ico')),
         (Join-Path $projectRoot 'installer\AppBridgeUSB.nsi')
     )
     & $MakeNsisPath @installerArguments

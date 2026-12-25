@@ -36,7 +36,7 @@ internal static class AppBridgeControls
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length < 1 || !File.Exists(args[0]) ||
                 !String.Equals(Path.GetFileName(args[0]), "scrcpy.exe", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("The screen engine was not found. Prepare components in AppBridge USB.");
+                throw new ArgumentException("The screen engine was not found. Prepare components in Asoma.");
 
             hook = SetWindowsHookEx(KeyboardHook, Callback, GetModuleHandle(null), 0);
             if (hook == IntPtr.Zero)
@@ -59,7 +59,7 @@ internal static class AppBridgeControls
             // Route keys through SDL's window messages so captured Esc cannot reach Android as raw input.
             start.EnvironmentVariables["SDL_WINDOWS_RAW_KEYBOARD"] = "0";
             player = Process.Start(start);
-            if (player == null) throw new InvalidOperationException("AppBridge could not open the Android window.");
+            if (player == null) throw new InvalidOperationException("Asoma could not open the Android window.");
             playerId = player.Id;
             player.ErrorDataReceived += OnPlayerError;
             player.BeginErrorReadLine();
@@ -75,14 +75,14 @@ internal static class AppBridgeControls
             {
                 // Let the last lines arrive, but never wait on a child that kept the pipe open.
                 ErrorsClosed.WaitOne(500);
-                MessageBox.Show(DescribeExit(exitCode), "AppBridge USB", MessageBoxButtons.OK,
+                MessageBox.Show(DescribeExit(exitCode), "Asoma", MessageBoxButtons.OK,
                     exitCode == DisconnectedExitCode ? MessageBoxIcon.Information : MessageBoxIcon.Error);
             }
             return exitCode;
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, "AppBridge USB", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(error.Message, "Asoma", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         finally
@@ -103,7 +103,7 @@ internal static class AppBridgeControls
                 catch (Win32Exception)
                 {
                     if (!player.HasExited)
-                        MessageBox.Show("Close the Android window to end the USB session.", "AppBridge USB");
+                        MessageBox.Show("Close the Android window to end the USB session.", "Asoma");
                 }
                 finally { player.Dispose(); }
             }
@@ -121,11 +121,11 @@ internal static class AppBridgeControls
     private static string DescribeExit(int code)
     {
         if (code == DisconnectedExitCode)
-            return "The Android connection closed. Check the USB cable, unlock the phone and start a new session in AppBridge USB.";
+            return "The Android connection closed. Check the USB cable, unlock the phone and start a new session in Asoma.";
         // The phone-side error is the cause; the client usually only reports the lost connection after it.
         string detail = serverError ?? clientError;
         if (String.IsNullOrWhiteSpace(detail))
-            return "The Android session ended unexpectedly. Unlock the phone and start a new session in AppBridge USB.";
+            return "The Android session ended unexpectedly. Unlock the phone and start a new session in Asoma.";
         // Device serials are never shown: people paste these messages into public reports.
         if (!String.IsNullOrEmpty(serial)) detail = detail.Replace(serial, "[device]");
         if (detail.Length > 300) detail = detail.Substring(0, 300) + "...";

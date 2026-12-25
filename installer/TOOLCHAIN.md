@@ -1,6 +1,6 @@
 # Installer toolchain
 
-The packaging scripts use the portable Windows binary distribution of **NSIS 3.13**, without installing its development kit or changing the system. The NSIS compiler and its ZIP are build tools and must not be committed or added to the AppBridge USB payload.
+The packaging scripts use the portable Windows binary distribution of **NSIS 3.13**, without installing its development kit or changing the system. The NSIS compiler and its ZIP are build tools and must not be committed or added to the Asoma payload.
 
 - Official project download page: <https://nsis.sourceforge.io/Download>
 - Official release files and SHA-256 metadata: <https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/>

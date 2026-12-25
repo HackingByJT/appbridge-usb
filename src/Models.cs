@@ -65,7 +65,8 @@ namespace AppBridgeUsb
 
     internal sealed class LaunchOptions
     {
-        internal string PackageName { get; set; }
+        internal string PackageName { get; set; } // Null shows the phone's own screen.
+        internal string Title { get; set; }
         internal bool Fullscreen { get; set; }
         internal bool ScreenOff { get; set; }
         internal bool Audio { get; set; }
