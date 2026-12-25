@@ -38,7 +38,7 @@ foreach ($referenceName in $referenceNames) {
 }
 
 # Keep both entry points separate. Do not replace these lists with a source glob.
-$guiSources = @('Program.cs', 'AppBridgeForm.cs', 'BridgeStrip.cs', 'AdbService.cs', 'UsbDiagnosis.cs', 'Models.cs', 'RuntimeManager.cs')
+$guiSources = @('Program.cs', 'AppBridgeForm.cs', 'BridgeStrip.cs', 'AdbService.cs', 'AppCatalog.cs', 'UsbDiagnosis.cs', 'Models.cs', 'RuntimeManager.cs')
 $controllerSources = @('AppBridgeControls.cs')
 $sourceSets = @(
     @{ Name = 'AppBridge.exe'; Sources = $guiSources },

@@ -44,12 +44,6 @@ namespace AppBridgeUsb
         internal bool HasWireless { get; set; }
     }
 
-    internal sealed class PackageList
-    {
-        internal List<string> Installed { get; set; }
-        internal List<string> System { get; set; }
-    }
-
     internal sealed class DisplayMetrics
     {
         internal int Width { get; set; }
