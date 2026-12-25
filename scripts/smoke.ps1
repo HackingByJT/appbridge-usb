@@ -6,6 +6,7 @@ param()
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type -Namespace AppBridgeSmoke -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $shotDirectory = Join-Path $projectRoot 'build\smoke'
@@ -49,7 +50,10 @@ try {
         Save-Screen '1-first-use'
         $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Prepare components'
         $button = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $byName)
-        $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if ($null -eq $button) { throw 'The Prepare components button was not found.' }
+        # Windows PowerShell's automation client offers no Invoke pattern for this button; send BM_CLICK instead.
+        $clicked = [AppBridgeSmoke.Native]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+        if (-not $clicked) { throw 'The Prepare components button could not be selected.' }
     }
     Wait-Name $window 'Waiting for your phone' 150
     # This exact hint needs both an empty ADB list and a successful query of Windows' USB devices.
