@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 
 internal static class AppBridgeControls
@@ -12,6 +13,8 @@ internal static class AppBridgeControls
     private const int KeyDown = 0x0100, KeyUp = 0x0101;
     private const int SysKeyDown = 0x0104, SysKeyUp = 0x0105;
     private const int Escape = 0x1B, F11 = 0x7A, F12 = 0x7B;
+    private const int DisconnectedExitCode = 2;
+    private static readonly ManualResetEvent ErrorsClosed = new ManualResetEvent(false);
     private static readonly HookCallback Callback = OnKey;
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
     private static IntPtr hook, requestedWindow;
@@ -20,6 +23,8 @@ internal static class AppBridgeControls
     private static bool f12Held, escapeHeld, waitingForToggle, expectedState;
     private static bool? requestedState;
     private static long toggleSentAt;
+    private static string serial;
+    private static volatile string clientError, serverError;
 
     [STAThread]
     private static int Main(string[] args)
@@ -43,16 +48,21 @@ internal static class AppBridgeControls
             {
                 if (i > 1) arguments.Append(' ');
                 arguments.Append(QuoteArgument(args[i]));
+                if (args[i].StartsWith("--serial=", StringComparison.Ordinal)) serial = args[i].Substring(9);
             }
             ProcessStartInfo start = new ProcessStartInfo(executable, arguments.ToString());
             start.WorkingDirectory = Path.GetDirectoryName(executable);
             start.UseShellExecute = false;
             start.CreateNoWindow = true;
+            start.RedirectStandardError = true;
+            start.StandardErrorEncoding = Encoding.UTF8;
             // Route keys through SDL's window messages so captured Esc cannot reach Android as raw input.
             start.EnvironmentVariables["SDL_WINDOWS_RAW_KEYBOARD"] = "0";
             player = Process.Start(start);
             if (player == null) throw new InvalidOperationException("AppBridge could not open the Android window.");
             playerId = player.Id;
+            player.ErrorDataReceived += OnPlayerError;
+            player.BeginErrorReadLine();
 
             using (System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer())
             {
@@ -62,8 +72,12 @@ internal static class AppBridgeControls
                 Application.Run();
             }
             if (exitCode != 0)
-                MessageBox.Show("The Android connection closed. Check the USB cable, unlock the phone and start a new session in AppBridge USB.",
-                    "AppBridge USB", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            {
+                // Let the last lines arrive, but never wait on a child that kept the pipe open.
+                ErrorsClosed.WaitOne(500);
+                MessageBox.Show(DescribeExit(exitCode), "AppBridge USB", MessageBoxButtons.OK,
+                    exitCode == DisconnectedExitCode ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+            }
             return exitCode;
         }
         catch (Exception error)
@@ -94,6 +108,28 @@ internal static class AppBridgeControls
                 finally { player.Dispose(); }
             }
         }
+    }
+
+    private static void OnPlayerError(object sender, DataReceivedEventArgs args)
+    {
+        if (args.Data == null) { ErrorsClosed.Set(); return; }
+        const string Client = "ERROR: ", Server = "[server] ERROR: ";
+        if (args.Data.StartsWith(Server, StringComparison.Ordinal)) serverError = args.Data.Substring(Server.Length);
+        else if (args.Data.StartsWith(Client, StringComparison.Ordinal)) clientError = args.Data.Substring(Client.Length);
+    }
+
+    private static string DescribeExit(int code)
+    {
+        if (code == DisconnectedExitCode)
+            return "The Android connection closed. Check the USB cable, unlock the phone and start a new session in AppBridge USB.";
+        // The phone-side error is the cause; the client usually only reports the lost connection after it.
+        string detail = serverError ?? clientError;
+        if (String.IsNullOrWhiteSpace(detail))
+            return "The Android session ended unexpectedly. Unlock the phone and start a new session in AppBridge USB.";
+        // Device serials are never shown: people paste these messages into public reports.
+        if (!String.IsNullOrEmpty(serial)) detail = detail.Replace(serial, "[device]");
+        if (detail.Length > 300) detail = detail.Substring(0, 300) + "...";
+        return "The Android session could not continue. scrcpy reported:\n\n" + detail;
     }
 
     private static IntPtr OnKey(int code, IntPtr message, IntPtr data)
