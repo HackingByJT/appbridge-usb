@@ -14,9 +14,34 @@ namespace AppBridgeUsb
 
         public override string ToString()
         {
-            string state = IsReady ? "Ready" : State == "unauthorized" ? "Allow USB debugging" : "Offline";
-            return Model + "  /  " + state + "  /  USB " + Transport;
+            // The port tells two phones of the same model apart; Windows does not always report it.
+            string port = String.IsNullOrEmpty(Transport) || Transport == "verified" ? "" : ", USB " + Transport;
+            return Model + " (" + StateLabel.ToLowerInvariant() + port + ")";
         }
+
+        internal string StateLabel
+        {
+            get
+            {
+                switch (State)
+                {
+                    case "device": return "Ready";
+                    case "unauthorized": return "Needs permission";
+                    case "authorizing":
+                    case "connecting": return "Connecting";
+                    case "offline": return "Offline";
+                    default: return "Not available: " + State;
+                }
+            }
+        }
+    }
+
+    internal sealed class UsbScan
+    {
+        internal List<UsbDevice> Devices { get; set; }
+        // Anything ADB listed, including the emulators and Wi-Fi devices this app does not use.
+        internal bool AdbListIsEmpty { get; set; }
+        internal bool HasWireless { get; set; }
     }
 
     internal sealed class DisplayMetrics

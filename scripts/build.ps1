@@ -24,7 +24,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $referenceDirectory 'mscorlib.dll') 
 }
 $referenceNames = @(
     'mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Drawing.dll',
-    'System.Windows.Forms.dll', 'System.Net.Http.dll', 'System.IO.Compression.dll',
+    'System.Windows.Forms.dll', 'System.Management.dll', 'System.Net.Http.dll', 'System.IO.Compression.dll',
     'System.IO.Compression.FileSystem.dll', 'System.Xml.dll'
 )
 $compilerArguments = @('/nologo', '/noconfig', '/nostdlib+', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/utf8output')
@@ -38,7 +38,7 @@ foreach ($referenceName in $referenceNames) {
 }
 
 # Keep both entry points separate. Do not replace these lists with a source glob.
-$guiSources = @('Program.cs', 'AppBridgeForm.cs', 'AdbService.cs', 'Models.cs', 'RuntimeManager.cs')
+$guiSources = @('Program.cs', 'AppBridgeForm.cs', 'BridgeStrip.cs', 'AdbService.cs', 'UsbDiagnosis.cs', 'Models.cs', 'RuntimeManager.cs')
 $controllerSources = @('AppBridgeControls.cs')
 $sourceSets = @(
     @{ Name = 'AppBridge.exe'; Sources = $guiSources },

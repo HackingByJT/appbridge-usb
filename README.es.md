@@ -47,7 +47,7 @@ Descarga el instalador o el ZIP portable para Windows x64 desde [GitHub Releases
 1. Instala el paquete de instalación o extrae todo el ZIP portable en una carpeta con permiso de escritura. Mantén `AppBridge.exe` y `AppBridgeControls.exe` juntos.
 2. Abre `AppBridge.exe` y selecciona **Prepare components**. Este botón solicita la descarga oficial de scrcpy. Espera a que termine la verificación y extracción.
 3. Habilita la depuración USB en el teléfono, conecta un cable de datos, desbloquéalo y acepta la autorización para esta computadora.
-4. Selecciona **Refresh devices**, elige el teléfono y pulsa **List apps**. Selecciona un paquete Android instalado o escribe su identificador.
+4. El teléfono aparece solo. Si no aparece, la franja superior muestra qué paso falta. Después pulsa **List apps**. Selecciona un paquete Android instalado o escribe su identificador.
 5. Revisa **Fullscreen**, **Turn phone screen off** y **Forward device audio**, activadas inicialmente. **Restart app to apply scale** es opcional y comienza desactivada; fuerza la detención de la app seleccionada antes de abrirla y puede interrumpir trabajo sin guardar.
 6. Selecciona **Start USB session**. Cierra la ventana de la sesión para terminarla. Cerrar el lanzador deja en marcha una sesión que ya esté abierta.
 
@@ -77,7 +77,7 @@ El instalador y el ZIP de AppBridge USB contienen ocho archivos: `AppBridge.exe`
 
 La descarga se hace directamente desde la release oficial; AppBridge USB no aloja una recompilación de scrcpy. Una discrepancia del hash detiene la preparación. La carpeta local contiene scrcpy, ADB y sus bibliotecas, con licencias independientes; consulta [las atribuciones](THIRD_PARTY_NOTICES.md).
 
-La búsqueda de dispositivos y paquetes utiliza comandos ADB locales. La beta no ofrece grabación ni sincronización automática del portapapeles. La depuración USB da a la computadora autorizada acceso considerable al teléfono: autoriza equipos de confianza y revoca la autorización desde el teléfono cuando deje de ser necesaria.
+La búsqueda de dispositivos y paquetes utiliza comandos ADB locales. Si ADB no encuentra ningún teléfono, el programa lee de Windows la lista de dispositivos USB conectados para explicar el motivo; no guarda ni envía nada. La beta no ofrece grabación ni sincronización automática del portapapeles. La depuración USB da a la computadora autorizada acceso considerable al teléfono: autoriza equipos de confianza y revoca la autorización desde el teléfono cuando deje de ser necesaria.
 
 ## Instalación y eliminación
 
@@ -92,7 +92,7 @@ La desinstalación conserva los componentes descargados por separado. Para elimi
 | Síntoma | Próximo paso |
 | --- | --- |
 | Faltan componentes | Selecciona **Prepare components** y revisa la conexión. Una discrepancia del hash debe resolverse antes de usar el archivo. |
-| No aparece el teléfono USB | Desbloquéalo, confirma la autorización USB, prueba otro cable de datos o puerto y revisa el controlador ADB del fabricante. |
+| No aparece el teléfono USB | Sigue el mensaje de la sección **Phone**: indica si hay que revisar el cable, la depuración USB o el controlador USB. Después pulsa **Refresh devices**. |
 | Dispositivo no autorizado o desconectado | Reconéctalo y acepta la autorización en el teléfono; después actualiza la lista. |
 | No aparece una app | Confirma que esté instalada para el usuario Android activo y vuelve a pulsar **List apps**. AppBridge USB no instala APK. |
 | Ventana vacía, bloqueada o incompleta | La app o el dispositivo puede restringir pantallas virtuales o contenido protegido. Describe esta limitación en un informe de compatibilidad. |
