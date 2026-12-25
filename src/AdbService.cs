@@ -14,6 +14,7 @@ namespace AppBridgeUsb
     internal sealed class AdbService
     {
         private const int QueryTimeoutMilliseconds = 15000;
+        private const int ReconnectMilliseconds = 8000;
         private readonly string executable;
         private static readonly Regex PackagePattern = new Regex(
             @"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$", RegexOptions.CultureInvariant);
@@ -91,10 +92,18 @@ namespace AppBridgeUsb
             catch (InvalidOperationException) { /* No server was running; the next command starts one. */ }
         }
 
-        internal async Task<List<string>> ListPackagesAsync(string serial, CancellationToken cancellationToken)
+        internal async Task<PackageList> ListPackagesAsync(string serial, CancellationToken cancellationToken)
         {
             await RequireUsbDeviceAsync(serial, cancellationToken).ConfigureAwait(false);
-            string output = await RunDeviceAsync(serial, new[] { "shell", "pm", "list", "packages", "--user", "current" },
+            return new PackageList {
+                Installed = await ReadPackagesAsync(serial, "-3", cancellationToken).ConfigureAwait(false),
+                System = await ReadPackagesAsync(serial, "-s", cancellationToken).ConfigureAwait(false)
+            };
+        }
+
+        private async Task<List<string>> ReadPackagesAsync(string serial, string group, CancellationToken cancellationToken)
+        {
+            string output = await RunDeviceAsync(serial, new[] { "shell", "pm", "list", "packages", group, "--user", "current" },
                 "list installed apps", cancellationToken).ConfigureAwait(false);
             return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(line => line.StartsWith("package:", StringComparison.Ordinal))
@@ -127,11 +136,25 @@ namespace AppBridgeUsb
             return new SessionDetails { ApiLevel = apiLevel, Display = ParseDisplay(size.Result, density.Result) };
         }
 
+        // The USB link can drop for a moment, for example while the phone changes mode or ADB restarts.
         private async Task RequireUsbDeviceAsync(string serial, CancellationToken cancellationToken)
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+            while (true)
+            {
+                InvalidOperationException problem;
+                try { await CheckUsbDeviceAsync(serial, cancellationToken).ConfigureAwait(false); return; }
+                catch (InvalidOperationException error) { problem = error; }
+                if (waited.ElapsedMilliseconds >= ReconnectMilliseconds) throw problem;
+                await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task CheckUsbDeviceAsync(string serial, CancellationToken cancellationToken)
         {
             List<UsbDevice> devices = (await ScanAsync(cancellationToken).ConfigureAwait(false)).Devices;
             UsbDevice device = devices.FirstOrDefault(item => String.Equals(item.Serial, serial, StringComparison.Ordinal));
-            if (device == null) throw new InvalidOperationException("The selected USB device is no longer connected. Reconnect the cable and select Refresh devices.");
+            if (device == null) throw new InvalidOperationException("The phone disconnected and did not come back. Try another cable or USB port, keep the phone unlocked and connect it again.");
             if (!device.IsReady)
                 throw new InvalidOperationException(device.State == "unauthorized"
                     ? "Unlock the phone and allow USB debugging, then select Refresh devices."

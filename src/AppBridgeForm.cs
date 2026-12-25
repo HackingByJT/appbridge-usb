@@ -43,6 +43,7 @@ namespace AppBridgeUsb
         private UsbFinding finding = UsbFinding.Unknown;
         private List<UsbDevice> shown = new List<UsbDevice>();
         private string packagesSerial;
+        private bool appsRequested;
         private Process session;
 
         internal AppBridgeForm()
@@ -352,11 +353,12 @@ namespace AppBridgeUsb
             refresh.Click += async delegate { await RefreshDevicesAsync(true); };
             listApps.Click += async delegate { await ListAppsAsync(); };
             startSession.Click += async delegate { await StartSessionAsync(); };
-            devices.SelectedIndexChanged += delegate {
+            devices.SelectedIndexChanged += async delegate {
                 if (updating) return;
                 KeepPackagesFor(SelectedDevice);
                 UpdateControls();
                 ApplyIdleStatus();
+                await ListAppsOnceAsync();
             };
             packages.TextChanged += delegate {
                 if (updating) return;
@@ -446,6 +448,14 @@ namespace AppBridgeUsb
             catch (OperationCanceledException) { }
             catch (Exception error) { scanFailed = true; ShowFailure("Could not refresh devices", error); }
             finally { busy = false; UpdateControls(); }
+            await ListAppsOnceAsync();
+        }
+
+        // Fills the list when a phone becomes ready; a failure waits for the user or for a reconnection.
+        private async Task ListAppsOnceAsync()
+        {
+            if (SelectedDevice == null || !SelectedDevice.IsReady) appsRequested = false;
+            else if (!appsRequested && packages.Items.Count == 0) await ListAppsAsync();
         }
 
         // Follows cable and permission changes without disabling the controls or taking focus.
@@ -479,6 +489,7 @@ namespace AppBridgeUsb
                 ShowFailure("Could not refresh devices", error);
             }
             finally { watching = false; }
+            await ListAppsOnceAsync();
         }
 
         private static async Task<UsbFinding> ExplainAsync(UsbScan scan)
@@ -519,6 +530,7 @@ namespace AppBridgeUsb
         {
             if (device == null || device.Serial == packagesSerial) return;
             packagesSerial = device.Serial;
+            appsRequested = false;
             ClearPackages();
         }
 
@@ -526,29 +538,35 @@ namespace AppBridgeUsb
         {
             UsbDevice device = SelectedDevice;
             if (closing || busy || device == null || !device.IsReady || session != null) return;
+            appsRequested = true;
             string entered = packages.Text.Trim();
             busy = true;
             UpdateControls();
-            SetStatus("Reading installed apps", "Only installed package IDs are requested from the selected USB phone.", false);
+            SetStatus("Reading installed apps", "Keep the phone unlocked and connected. Only package IDs are read.", false);
             try
             {
-                List<string> found = await new AdbService(runtime.AdbPath).ListPackagesAsync(device.Serial, lifetime.Token);
+                PackageList found = await new AdbService(runtime.AdbPath).ListPackagesAsync(device.Serial, lifetime.Token);
                 if (closing) return;
                 updating = true;
                 try
                 {
                     packages.Items.Clear();
-                    packages.Items.AddRange(found.ToArray());
+                    packages.Items.AddRange(found.Installed.ToArray());
+                    packages.Items.AddRange(found.System.ToArray());
                     packages.SelectedIndex = -1;
                     packages.Text = entered;
-                    xuperProfile.Visible = found.Contains(XuperPackage);
-                    packageHelp.Text = found.Count + " apps found. Pick one or type part of its package ID.";
+                    xuperProfile.Visible = found.Installed.Contains(XuperPackage);
+                    packageHelp.Text = found.Installed.Count + " apps you installed, then " + found.System.Count + " from the system. Open the list or type part of a package ID.";
                 }
                 finally { updating = false; }
                 ApplyIdleStatus();
             }
             catch (OperationCanceledException) { }
-            catch (Exception error) { ShowFailure("Could not list apps", error); }
+            catch (Exception error)
+            {
+                usbChanged = true; // Check again whether the phone shown is still there.
+                ShowFailure("Could not list apps", error);
+            }
             finally { busy = false; UpdateControls(); }
         }
 
@@ -596,7 +614,11 @@ namespace AppBridgeUsb
                 deviceHelp.Text = "Android API " + details.ApiLevel + ", virtual display " + details.Display.ToScrcpyValue();
             }
             catch (OperationCanceledException) { }
-            catch (Exception error) { ShowFailure("Could not start the session", error); }
+            catch (Exception error)
+            {
+                usbChanged = true;
+                ShowFailure("Could not start the session", error);
+            }
             finally { busy = false; UpdateControls(); }
         }
 
@@ -660,7 +682,7 @@ namespace AppBridgeUsb
             finally { updating = wasUpdating; }
         }
 
-        private const string PackageHint = "Select List apps, or type a package ID such as org.videolan.vlc.";
+        private const string PackageHint = "Your apps are listed when the phone is ready. You can also type a package ID such as org.videolan.vlc.";
 
         private void UpdateControls()
         {
@@ -762,7 +784,7 @@ namespace AppBridgeUsb
             else if (!device.IsReady)
                 SetStatus("Your phone needs attention", "The Phone section shows what to do. This window updates by itself.", false);
             else if (!AdbService.IsPackageName(packages.Text.Trim()))
-                SetStatus("Choose an app", "Select List apps, then pick the one you want to open.", false);
+                SetStatus("Choose an app", "Open the App list and pick the one you want to open.", false);
             else
                 SetStatus("Ready to start", packages.Text.Trim() + " will open in its own window.", false);
         }

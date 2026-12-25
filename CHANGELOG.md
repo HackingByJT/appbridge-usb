@@ -12,11 +12,13 @@
 
 ### Changed
 
+- The app list loads by itself when the phone is ready, with the apps you installed first.
 - Reorganized the launcher window, with a readable disabled Start button and no component panel once they are ready.
 - Reconnecting the same phone keeps the chosen app.
 
 ### Fixed
 
+- Wait up to 8 seconds for a phone whose USB link drops for a moment instead of failing at once.
 - Show phones that are still connecting or in a special mode instead of hiding them.
 - Declare .NET Framework 4.8 as the target so the component download can use the TLS versions enabled in Windows instead of TLS 1.0.
 - Say that a package is not installed instead of asking to unlock the phone.

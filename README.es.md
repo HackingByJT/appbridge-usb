@@ -47,7 +47,7 @@ Descarga el instalador o el ZIP portable para Windows x64 desde [GitHub Releases
 1. Instala el paquete de instalación o extrae todo el ZIP portable en una carpeta con permiso de escritura. Mantén `AppBridge.exe` y `AppBridgeControls.exe` juntos.
 2. Abre `AppBridge.exe` y selecciona **Prepare components**. Este botón solicita la descarga oficial de scrcpy. Espera a que termine la verificación y extracción.
 3. Habilita la depuración USB en el teléfono, conecta un cable de datos, desbloquéalo y acepta la autorización para esta computadora.
-4. El teléfono aparece solo. Si no aparece, la franja superior muestra qué paso falta. Después pulsa **List apps**. Selecciona un paquete Android instalado o escribe su identificador.
+4. El teléfono aparece solo. Si no aparece, la franja superior muestra qué paso falta. La lista de apps se carga sola, con las que instalaste primero; **List apps** la recarga. Selecciona un paquete Android instalado o escribe su identificador.
 5. Revisa **Fullscreen**, **Turn phone screen off** y **Forward device audio**, activadas inicialmente. **Restart app to apply scale** es opcional y comienza desactivada; fuerza la detención de la app seleccionada antes de abrirla y puede interrumpir trabajo sin guardar.
 6. Selecciona **Start USB session**. Cierra la ventana de la sesión para terminarla. Cerrar el lanzador deja en marcha una sesión que ya esté abierta.
 
