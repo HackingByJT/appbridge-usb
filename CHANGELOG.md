@@ -8,11 +8,12 @@
 - Phones appear, update and disappear without selecting Refresh devices.
 - When ADB lists no phone, the launcher asks Windows what is connected and says whether the cable, USB debugging or the USB driver needs attention.
 - Refresh devices restarts ADB when Windows sees the phone and ADB lists nothing.
-- CI opens the launcher on Windows, prepares the components and keeps screenshots. No phone is involved.
+- Find an app by typing part of its name. The list shows the names seen on the phone next to each package ID.
+- CI checks how the app list is read, opens the launcher on Windows, prepares the components and keeps screenshots. No phone is involved.
 
 ### Changed
 
-- The app list loads by itself when the phone is ready, with the apps you installed first.
+- The app list loads by itself when the phone is ready, with the apps you installed first. Entries that cannot be opened are left out.
 - Reorganized the launcher window, with a readable disabled Start button and no component panel once they are ready.
 - Reconnecting the same phone keeps the chosen app.
 
@@ -25,7 +26,7 @@
 - Show scrcpy's own error, without the device serial, when a session fails, and report a lost USB connection separately.
 - Let scrcpy choose a window size that fits the screen instead of forcing a height of 900 pixels.
 
-These fixes have not yet been confirmed on Windows with a physical phone.
+On a Galaxy S10+ (SM-G975U1, Android 12) the launcher detected the phone, listed its apps and opened two of them in their own window. The app names and search came later and have not been confirmed with a physical phone.
 
 ## 0.1.0-beta — 2026-10-24
 

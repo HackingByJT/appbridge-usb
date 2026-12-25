@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -18,7 +19,8 @@ namespace AppBridgeUsb
         private readonly RuntimeManager runtime = new RuntimeManager();
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private readonly ComboBox devices = new ComboBox();
-        private readonly ComboBox packages = new ComboBox();
+        private readonly TextBox appSearch = new TextBox();
+        private readonly ListBox appList = new ListBox();
         private readonly Button prepare = new Button();
         private readonly Button refresh = new Button();
         private readonly Button listApps = new Button();
@@ -42,6 +44,7 @@ namespace AppBridgeUsb
         private bool busy, preparing, updating, closing, watching, scanFailed, usbChanged = true;
         private UsbFinding finding = UsbFinding.Unknown;
         private List<UsbDevice> shown = new List<UsbDevice>();
+        private List<InstalledApp> apps = new List<InstalledApp>();
         private string packagesSerial;
         private bool appsRequested;
         private Process session;
@@ -56,11 +59,12 @@ namespace AppBridgeUsb
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(940, 612);
+            ClientSize = new Size(940, 692);
             MinimumSize = new Size(820, 560);
             BuildInterface();
             WireEvents();
             ShowDevices(new List<UsbDevice>(), null);
+            ShowApps(null);
             ResumeLayout(true);
             UpdateControls();
             ApplyIdleStatus();
@@ -134,12 +138,12 @@ namespace AppBridgeUsb
             TableLayoutPanel panel = Grid(2, Padding.Empty);
             panel.Margin = new Padding(0, 12, 0, 0);
             panel.AutoSize = true;
-            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 312));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 392));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
             TableLayoutPanel inputs = Grid(1, Padding.Empty);
             inputs.Margin = new Padding(0, 0, 12, 0);
-            inputs.RowStyles.Add(new RowStyle(SizeType.Absolute, 168));
+            inputs.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
             inputs.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             inputs.Controls.Add(BuildDevice(), 0, 0);
             inputs.Controls.Add(BuildPackage(), 0, 1);
@@ -161,39 +165,80 @@ namespace AppBridgeUsb
 
         private Control BuildPackage()
         {
-            packages.DropDownStyle = ComboBoxStyle.DropDown;
-            packages.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            packages.AutoCompleteSource = AutoCompleteSource.ListItems;
-            packages.MaxLength = 255;
-            packages.AccessibleName = "Android package";
+            appSearch.MaxLength = 255;
+            appSearch.AccessibleName = "Find an app by name";
+            appList.AccessibleName = "Installed apps";
+            appList.IntegralHeight = false;
+            appList.BorderStyle = BorderStyle.FixedSingle;
+            appList.DrawMode = DrawMode.OwnerDrawFixed;
+            appList.ItemHeight = Font.Height + 6;
+            appList.DrawItem += DrawApp;
             StyleButton(listApps, "&List apps", false);
             Style(xuperProfile, "Use XuperTV");
             xuperProfile.Visible = false;
             hints.SetToolTip(xuperProfile, "Select the XuperTV package already installed on this phone.");
-            return InputCard("App", packages, listApps, packageHelp, xuperProfile, Padding.Empty);
+            hints.SetToolTip(listApps, "Read the list of apps from the phone again.");
+
+            TableLayoutPanel card = Card(Padding.Empty);
+            AddInput(card, "Find an app by name", appSearch, listApps);
+            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            appList.Dock = DockStyle.Fill;
+            appList.Margin = new Padding(0, 4, 0, 0);
+            AddWide(card, appList, 2);
+            Style(packageHelp, 9F, false);
+            packageHelp.Margin = new Padding(0, 6, 8, 0);
+            card.Controls.Add(packageHelp, 0, 3);
+            xuperProfile.Margin = new Padding(0, 6, 0, 0);
+            xuperProfile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            card.Controls.Add(xuperProfile, 1, 3);
+            return card;
+        }
+
+        private void DrawApp(object sender, DrawItemEventArgs args)
+        {
+            args.DrawBackground();
+            if (args.Index < 0) return;
+            InstalledApp app = (InstalledApp)appList.Items[args.Index];
+            bool selected = (args.State & DrawItemState.Selected) != 0;
+            Color ink = selected ? args.ForeColor : appList.Enabled ? Theme.Ink : Theme.Muted;
+            const TextFormatFlags Format = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            Rectangle row = args.Bounds;
+            int name = app.HasName ? row.Width / 2 : row.Width;
+            TextRenderer.DrawText(args.Graphics, app.Name, appList.Font, new Rectangle(row.X, row.Y, name, row.Height), ink, Format);
+            if (app.HasName)
+                TextRenderer.DrawText(args.Graphics, app.Package, packageHelp.Font, new Rectangle(row.X + name, row.Y, row.Width - name, row.Height),
+                    selected ? ink : Theme.Muted, Format);
+            args.DrawFocusRectangle();
         }
 
         private static Control InputCard(string title, ComboBox input, Button button, Label help, LinkLabel link, Padding margin)
         {
             TableLayoutPanel card = Card(margin);
+            AddInput(card, title, input, button);
+            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Style(help, 9F, false);
+            help.Margin = new Padding(0, 6, 0, 0);
+            AddWide(card, help, 2);
+            AddWide(card, link, 3);
+            return card;
+        }
+
+        // The title row, then a field with its button.
+        private static void AddInput(TableLayoutPanel card, string title, Control input, Button button)
+        {
             card.ColumnCount = 2;
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
             card.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             card.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             AddWide(card, Words(title, 11F, true), 0);
             input.Dock = DockStyle.Fill;
             input.Margin = new Padding(0, 3, 8, 3);
             card.Controls.Add(input, 0, 1);
             button.Margin = new Padding(0, 1, 0, 1);
             card.Controls.Add(button, 1, 1);
-            Style(help, 9F, false);
-            help.Margin = new Padding(0, 6, 0, 0);
-            AddWide(card, help, 2);
-            AddWide(card, link, 3);
-            return card;
         }
 
         private Control BuildOptions()
@@ -360,12 +405,20 @@ namespace AppBridgeUsb
                 ApplyIdleStatus();
                 await ListAppsOnceAsync();
             };
-            packages.TextChanged += delegate {
+            appSearch.TextChanged += delegate {
                 if (updating) return;
-                UpdateControls();
-                if (!busy && session == null) ApplyIdleStatus();
+                // Typing picks the best match; clearing the search keeps the app already picked.
+                ShowApps(appSearch.Text.Trim().Length == 0 ? PickedPackage : null);
+                AppPicked();
             };
-            xuperProfile.LinkClicked += delegate { packages.Text = XuperPackage; };
+            appSearch.KeyDown += delegate(object sender, KeyEventArgs args) {
+                int step = args.KeyCode == Keys.Down ? 1 : args.KeyCode == Keys.Up ? -1 : 0;
+                if (step == 0 || appList.Items.Count == 0) return;
+                appList.SelectedIndex = Math.Max(0, Math.Min(appList.Items.Count - 1, appList.SelectedIndex + step));
+                args.Handled = true;
+            };
+            appList.SelectedIndexChanged += delegate { if (!updating) AppPicked(); };
+            xuperProfile.LinkClicked += delegate { appSearch.Text = XuperPackage; };
             driverHelp.LinkClicked += delegate {
                 try { Process.Start(DriverHelpUrl); }
                 catch (System.ComponentModel.Win32Exception) { SetStatus("Could not open the browser", DriverHelpUrl, true); }
@@ -455,7 +508,7 @@ namespace AppBridgeUsb
         private async Task ListAppsOnceAsync()
         {
             if (SelectedDevice == null || !SelectedDevice.IsReady) appsRequested = false;
-            else if (!appsRequested && packages.Items.Count == 0) await ListAppsAsync();
+            else if (!appsRequested && apps.Count == 0) await ListAppsAsync();
         }
 
         // Follows cable and permission changes without disabling the controls or taking focus.
@@ -539,26 +592,16 @@ namespace AppBridgeUsb
             UsbDevice device = SelectedDevice;
             if (closing || busy || device == null || !device.IsReady || session != null) return;
             appsRequested = true;
-            string entered = packages.Text.Trim();
             busy = true;
             UpdateControls();
-            SetStatus("Reading installed apps", "Keep the phone unlocked and connected. Only package IDs are read.", false);
+            SetStatus("Reading installed apps", "This can take a few seconds. Keep the phone unlocked and connected.", false);
             try
             {
-                PackageList found = await new AdbService(runtime.AdbPath).ListPackagesAsync(device.Serial, lifetime.Token);
+                List<InstalledApp> found = await new AdbService(runtime.AdbPath).ListAppsAsync(device.Serial, runtime.ScrcpyPath, lifetime.Token);
                 if (closing) return;
-                updating = true;
-                try
-                {
-                    packages.Items.Clear();
-                    packages.Items.AddRange(found.Installed.ToArray());
-                    packages.Items.AddRange(found.System.ToArray());
-                    packages.SelectedIndex = -1;
-                    packages.Text = entered;
-                    xuperProfile.Visible = found.Installed.Contains(XuperPackage);
-                    packageHelp.Text = found.Installed.Count + " apps you installed, then " + found.System.Count + " from the system. Open the list or type part of a package ID.";
-                }
-                finally { updating = false; }
+                apps = found;
+                xuperProfile.Visible = found.Any(app => app.Package == XuperPackage);
+                ShowApps(PickedPackage);
                 ApplyIdleStatus();
             }
             catch (OperationCanceledException) { }
@@ -575,7 +618,7 @@ namespace AppBridgeUsb
             UsbDevice device = SelectedDevice;
             if (closing || busy || session != null || device == null || !device.IsReady || !runtime.IsReady) return;
             LaunchOptions options = new LaunchOptions {
-                PackageName = packages.Text.Trim(), Fullscreen = fullscreen.Checked,
+                PackageName = PickedPackage, Fullscreen = fullscreen.Checked,
                 ScreenOff = screenOff.Checked, Audio = audio.Checked, RestartApp = restart.Checked
             };
             busy = true;
@@ -668,21 +711,62 @@ namespace AppBridgeUsb
         private UsbDevice SelectedDevice { get { return devices.SelectedItem as UsbDevice; } }
         private string SelectedSerial { get { return SelectedDevice == null ? packagesSerial : SelectedDevice.Serial; } }
 
+        private InstalledApp PickedApp { get { return appList.SelectedItem as InstalledApp; } }
+        // A package ID typed in full works even when the phone did not list it.
+        private string PickedPackage
+        {
+            get
+            {
+                if (PickedApp != null) return PickedApp.Package;
+                string typed = appSearch.Text.Trim();
+                return AdbService.IsPackageName(typed) ? typed : "";
+            }
+        }
+        private string PickedName { get { return PickedApp != null ? PickedApp.Name : PickedPackage; } }
+
+        private void AppPicked()
+        {
+            UpdateControls();
+            if (!busy && session == null) ApplyIdleStatus();
+        }
+
         private void ClearPackages()
         {
             bool wasUpdating = updating;
             updating = true;
             try
             {
-                packages.Items.Clear();
-                packages.Text = "";
+                apps = new List<InstalledApp>();
+                appSearch.Text = "";
                 xuperProfile.Visible = false;
-                packageHelp.Text = PackageHint;
+                ShowApps(null);
             }
             finally { updating = wasUpdating; }
         }
 
-        private const string PackageHint = "Your apps are listed when the phone is ready. You can also type a package ID such as org.videolan.vlc.";
+        private void ShowApps(string keep)
+        {
+            string text = appSearch.Text.Trim();
+            List<InstalledApp> found = AppCatalog.Find(apps, text);
+            int selected = found.FindIndex(app => app.Package == keep);
+            if (selected < 0 && text.Length > 0 && found.Count > 0) selected = 0;
+            bool wasUpdating = updating;
+            updating = true;
+            appList.BeginUpdate();
+            try
+            {
+                appList.Items.Clear();
+                appList.Items.AddRange(found.ToArray());
+                appList.SelectedIndex = selected;
+            }
+            finally { appList.EndUpdate(); updating = wasUpdating; }
+
+            if (apps.Count == 0) packageHelp.Text = "Your apps are listed when the phone is ready.";
+            else if (found.Count == 0) packageHelp.Text = "No app matches. Apps in Secure Folder or a work profile are not listed.";
+            else if (text.Length > 0) packageHelp.Text = found.Count == 1 ? "1 match." : found.Count + " matches.";
+            else if (!apps.Any(app => app.HasName)) packageHelp.Text = "Names could not be read. Select List apps to try again.";
+            else packageHelp.Text = apps.Count(app => !app.IsSystem) + " apps you installed, then " + apps.Count(app => app.IsSystem) + " from the system.";
+        }
 
         private void UpdateControls()
         {
@@ -691,7 +775,7 @@ namespace AppBridgeUsb
             bool idle = !busy && session == null;
             UsbDevice device = SelectedDevice;
             bool usable = ready && device != null && device.IsReady;
-            bool named = AdbService.IsPackageName(packages.Text.Trim());
+            bool named = PickedPackage.Length > 0;
             setup.Visible = !ready;
             body.Visible = ready;
             prepare.Enabled = idle && !ready;
@@ -701,20 +785,19 @@ namespace AppBridgeUsb
                 runtimeDetail.Text = "Download scrcpy 5.0.1 once from its official release. AppBridge USB checks the file before using it.";
             devices.Enabled = idle && ready && shown.Count > 0;
             refresh.Enabled = idle && ready;
-            packages.Enabled = idle && usable;
+            appSearch.Enabled = appList.Enabled = idle && usable;
             listApps.Enabled = idle && usable;
             xuperProfile.Enabled = idle && usable;
             fullscreen.Enabled = screenOff.Enabled = audio.Enabled = restart.Enabled = idle;
             startSession.Enabled = idle && usable && named;
             startSession.Text = session != null ? "Session running" : busy && !preparing ? "Please wait..." : "&Start USB session";
-            if (packageHelp.Text.Length == 0) packageHelp.Text = PackageHint;
             driverHelp.Visible = ready && device == null && finding == UsbFinding.DriverProblem;
             if (session == null) deviceHelp.Text = PhoneHint(device);
 
             bridge.SetLink(0, ready ? LinkState.Done : preparing ? LinkState.Next : LinkState.Blocked, ready ? "Ready" : preparing ? "Preparing" : "Not prepared");
             UpdatePhoneLinks(ready, device);
             bridge.SetLink(3, !usable ? LinkState.Waiting : named ? LinkState.Done : LinkState.Next,
-                named ? packages.Text.Trim() : usable ? "Choose an app" : "");
+                named ? PickedName : usable ? "Choose an app" : "");
         }
 
         private void UpdatePhoneLinks(bool ready, UsbDevice device)
@@ -783,10 +866,10 @@ namespace AppBridgeUsb
                 SetStatus("Waiting for your phone", "It appears here by itself once it is connected. The Phone section shows what to check.", false);
             else if (!device.IsReady)
                 SetStatus("Your phone needs attention", "The Phone section shows what to do. This window updates by itself.", false);
-            else if (!AdbService.IsPackageName(packages.Text.Trim()))
-                SetStatus("Choose an app", "Open the App list and pick the one you want to open.", false);
+            else if (PickedPackage.Length == 0)
+                SetStatus("Choose an app", "Type part of its name or pick it from the list.", false);
             else
-                SetStatus("Ready to start", packages.Text.Trim() + " will open in its own window.", false);
+                SetStatus("Ready to start", PickedName + " will open in its own window.", false);
         }
 
         private void SetStatus(string title, string detail, bool error)

@@ -23,7 +23,7 @@ The distribution includes a payload manifest with each file's SHA-256 and `SHA25
 
 No automated test suite was added or run. The artifacts are unsigned. A successful build or UI observation does not establish the pending behavior above.
 
-The [initial public CI run](https://github.com/HackingByJT/appbridge-usb/actions/runs/40073374903) completed successfully on Windows Server 2022: checkout, pinned NSIS download, compilation, packaging and artifact retention. At that time CI performed compilation and packaging only. It now also opens the launcher, prepares the components from the official release and checks the no-phone screen; it still uses no phone and does not run the installer. Consult the repository's actual workflow run for later outcomes.
+The [initial public CI run](https://github.com/HackingByJT/appbridge-usb/actions/runs/40073374903) completed successfully on Windows Server 2022: checkout, pinned NSIS download, compilation, packaging and artifact retention. At that time CI performed compilation and packaging only. It now also checks how the app list is read, opens the launcher, prepares the components from the official release and checks the no-phone screen; it still uses no phone and does not run the installer. Consult the repository's actual workflow run for later outcomes.
 
 ## Withdrawing a broken beta
 

@@ -47,7 +47,7 @@ Download the Windows x64 installer or portable ZIP from [GitHub Releases](https:
 1. Install the setup package, or extract the entire portable ZIP to a writable folder. Keep `AppBridge.exe` and `AppBridgeControls.exe` together.
 2. Open `AppBridge.exe` and select **Prepare components**. This explicitly requests the official scrcpy download. Wait for verification and extraction.
 3. Enable USB debugging on the phone, connect a USB data cable, unlock it and accept its authorization prompt for this computer.
-4. The phone appears by itself. The strip at the top shows which step is missing if it does not. The app list loads by itself, with the apps you installed first; **List apps** reloads it. Choose an installed Android package or enter its package identifier.
+4. The phone appears by itself. The strip at the top shows which step is missing if it does not. The app list loads by itself, with the apps you installed first; **List apps** reloads it. Type part of the app's name, or pick it from the list.
 5. Review **Fullscreen**, **Turn phone screen off** and **Forward device audio**, which are enabled initially. **Restart app to apply scale** is optional and initially disabled; it force stops the selected app before launch and may interrupt unsaved work.
 6. Select **Start USB session**. Close the session window to end it. Closing the launcher leaves an existing session running.
 
@@ -77,7 +77,7 @@ The AppBridge USB installer and portable archive contain eight payload files: `A
 
 The download goes directly to the official upstream release; AppBridge USB does not host a repackaged scrcpy build. A checksum mismatch stops preparation. The local runtime contains the scrcpy/ADB components and their supporting libraries, with separate upstream licensing; see [Third party notices](THIRD_PARTY_NOTICES.md).
 
-Device and package discovery use local ADB commands. If ADB lists no phone, the launcher reads the list of connected USB devices from Windows to explain why; nothing is stored or sent. The beta does not offer recording or automatic clipboard synchronization. USB debugging gives the authorized computer significant access to the phone: authorize computers you trust and revoke authorization on the phone when it is no longer needed.
+Device discovery uses local ADB commands. App names are read by scrcpy, which copies its small server file to the phone, as it does for a session. If ADB lists no phone, the launcher reads the list of connected USB devices from Windows to explain why; nothing is stored or sent. The beta does not offer recording or automatic clipboard synchronization. USB debugging gives the authorized computer significant access to the phone: authorize computers you trust and revoke authorization on the phone when it is no longer needed.
 
 ## Installation and removal
 
@@ -94,7 +94,7 @@ Uninstalling preserves the separately downloaded runtime. To remove those compon
 | Components are missing | Select **Prepare components** and check the network connection. A failed hash check must be resolved before using the archive. |
 | No USB phone appears | Follow the message in the **Phone** section: it says whether the cable, USB debugging or the USB driver needs attention. Then select **Refresh devices**. |
 | Device is unauthorized or offline | Reconnect it and accept the authorization prompt on the phone, then refresh the list. |
-| App is missing | Confirm that it is installed for the active Android user and select **List apps** again. AppBridge USB does not install APKs. |
+| App is missing | Search for the name shown under its icon, then select **List apps** again. Apps in Samsung Secure Folder or a work profile are not listed, and neither are entries that cannot be opened. AppBridge USB does not install APKs. |
 | Blank, blocked or incomplete app window | The app or device may restrict virtual displays or protected content. Include this limitation in a compatibility report. |
 | Wrong scale after launch | End the session and try **Restart app to apply scale**. This restarts the selected app. |
 | No audio | Check the phone/app volume and the audio option. Capture may be restricted; compare with the upstream audio documentation. |

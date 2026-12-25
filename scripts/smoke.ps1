@@ -38,6 +38,24 @@ function Wait-Name($window, [string]$pattern, [int]$seconds) {
     throw ('Not shown in time: ' + $pattern + [Environment]::NewLine + ((Get-Names $window) -join [Environment]::NewLine))
 }
 
+# The app list depends on the text scrcpy prints, so check it with a sample in that exact format.
+function Test-AppList {
+    $catalog = [Reflection.Assembly]::LoadFrom((Join-Path $projectRoot 'build\app\AppBridge.exe')).GetType('AppBridgeUsb.AppCatalog', $true)
+    $hidden = [Reflection.BindingFlags]'Static,NonPublic'
+    $sample = @('INFO: ignored', '[server] INFO: List of apps:',
+        (' * ' + 'Settings'.PadRight(30) + ' com.android.settings'),
+        (' - ' + 'WhatsApp'.PadRight(30) + ' com.whatsapp'),
+        (' - ' + 'MUSE'.PadRight(30) + ' io.example.headband'),
+        ' - A long name that ends in booking.com', ((' ' * 34) + 'com.booking')) -join "`n"
+    $apps = $catalog.GetMethod('Parse', $hidden).Invoke($null, [object[]]@($sample))
+    $all = @($apps | ForEach-Object { $_.ToString() }) -join '; '
+    $expected = 'A long name that ends in booking.com (com.booking); MUSE (io.example.headband); WhatsApp (com.whatsapp); Settings (com.android.settings)'
+    if ($all -cne $expected) { throw ('Unexpected app list: ' + $all) }
+    $match = @($catalog.GetMethod('Find', $hidden).Invoke($null, [object[]]@($apps, 'muse')) | ForEach-Object { $_.ToString() }) -join '; '
+    if ($match -cne 'MUSE (io.example.headband)') { throw ('Unexpected search result: ' + $match) }
+}
+
+Test-AppList
 $launcher = Start-Process -FilePath (Join-Path $projectRoot 'build\app\AppBridge.exe') -PassThru
 try {
     $limit = (Get-Date).AddSeconds(30)
@@ -59,7 +77,7 @@ try {
     # This exact hint needs both an empty ADB list and a successful query of Windows' USB devices.
     Wait-Name $window 'Windows does not see a phone*' 20
     Save-Screen '2-no-phone'
-    Write-Host 'Launcher opened, components prepared, ADB and the USB diagnosis answered.'
+    Write-Host 'App list read, launcher opened, components prepared, ADB and the USB diagnosis answered.'
 }
 finally {
     if (-not $launcher.HasExited) {

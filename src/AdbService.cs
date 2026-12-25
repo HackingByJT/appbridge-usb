@@ -14,6 +14,7 @@ namespace AppBridgeUsb
     internal sealed class AdbService
     {
         private const int QueryTimeoutMilliseconds = 15000;
+        private const int AppNamesTimeoutMilliseconds = 60000;
         private const int ReconnectMilliseconds = 8000;
         private readonly string executable;
         private static readonly Regex PackagePattern = new Regex(
@@ -92,23 +93,35 @@ namespace AppBridgeUsb
             catch (InvalidOperationException) { /* No server was running; the next command starts one. */ }
         }
 
-        internal async Task<PackageList> ListPackagesAsync(string serial, CancellationToken cancellationToken)
+        internal async Task<List<InstalledApp>> ListAppsAsync(string serial, string scrcpyPath, CancellationToken cancellationToken)
         {
             await RequireUsbDeviceAsync(serial, cancellationToken).ConfigureAwait(false);
-            return new PackageList {
-                Installed = await ReadPackagesAsync(serial, "-3", cancellationToken).ConfigureAwait(false),
-                System = await ReadPackagesAsync(serial, "-s", cancellationToken).ConfigureAwait(false)
-            };
+            try
+            {
+                // Only scrcpy can read app names, and it leaves out what cannot be opened.
+                string output = await RunAsync(scrcpyPath, new[] { "--serial=" + serial, "--list-apps" },
+                    "read the app names", AppNamesTimeoutMilliseconds, cancellationToken, false).ConfigureAwait(false);
+                List<InstalledApp> apps = AppCatalog.Parse(output);
+                if (apps.Count > 0) return apps;
+            }
+            catch (InvalidOperationException) { }
+            catch (TimeoutException) { }
+
+            // Package IDs alone are still enough to open an app.
+            await RequireUsbDeviceAsync(serial, cancellationToken).ConfigureAwait(false);
+            List<InstalledApp> packages = await ReadPackagesAsync(serial, "-3", cancellationToken).ConfigureAwait(false);
+            packages.AddRange(await ReadPackagesAsync(serial, "-s", cancellationToken).ConfigureAwait(false));
+            return AppCatalog.Sort(packages);
         }
 
-        private async Task<List<string>> ReadPackagesAsync(string serial, string group, CancellationToken cancellationToken)
+        private async Task<List<InstalledApp>> ReadPackagesAsync(string serial, string group, CancellationToken cancellationToken)
         {
             string output = await RunDeviceAsync(serial, new[] { "shell", "pm", "list", "packages", group, "--user", "current" },
                 "list installed apps", cancellationToken).ConfigureAwait(false);
             return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(line => line.StartsWith("package:", StringComparison.Ordinal))
-                .Select(line => line.Substring(8).Trim()).Where(IsPackageName)
-                .Distinct(StringComparer.Ordinal).OrderBy(package => package, StringComparer.OrdinalIgnoreCase).ToList();
+                .Select(line => line.Substring(8).Trim()).Where(IsPackageName).Distinct(StringComparer.Ordinal)
+                .Select(package => new InstalledApp { Name = package, Package = package, IsSystem = group == "-s" }).ToList();
         }
 
         internal async Task<SessionDetails> ReadSessionDetailsAsync(string serial, string packageName, CancellationToken cancellationToken)
@@ -128,7 +141,7 @@ namespace AppBridgeUsb
                 new[] { "shell", "pm", "path", "--user", "current", packageName }, "check the selected app", cancellationToken, true).ConfigureAwait(false);
             if (!packageOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Any(line => line.StartsWith("package:", StringComparison.Ordinal)))
-                throw new InvalidOperationException("That package is not installed for the current Android user. Select List apps and choose an installed package.");
+                throw new InvalidOperationException("That package is not installed for the current Android user. Select List apps and choose an installed app.");
 
             Task<string> size = RunDeviceAsync(serial, new[] { "shell", "wm", "size" }, "read the display size", cancellationToken);
             Task<string> density = RunDeviceAsync(serial, new[] { "shell", "wm", "density" }, "read the display density", cancellationToken);
@@ -196,11 +209,16 @@ namespace AppBridgeUsb
             return RunAsync(arguments.ToArray(), action, cancellationToken, allowSilentFailure);
         }
 
-        private async Task<string> RunAsync(string[] arguments, string action, CancellationToken cancellationToken, bool allowSilentFailure = false)
+        private Task<string> RunAsync(string[] arguments, string action, CancellationToken cancellationToken, bool allowSilentFailure = false)
+        {
+            return RunAsync(executable, arguments, action, QueryTimeoutMilliseconds, cancellationToken, allowSilentFailure);
+        }
+
+        private async Task<string> RunAsync(string program, string[] arguments, string action, int timeout, CancellationToken cancellationToken, bool allowSilentFailure)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ProcessStartInfo start = new ProcessStartInfo(executable, WindowsArguments.Join(arguments));
-            start.WorkingDirectory = Path.GetDirectoryName(executable);
+            ProcessStartInfo start = new ProcessStartInfo(program, WindowsArguments.Join(arguments));
+            start.WorkingDirectory = Path.GetDirectoryName(program);
             start.UseShellExecute = false;
             start.CreateNoWindow = true;
             start.RedirectStandardOutput = true;
@@ -208,6 +226,7 @@ namespace AppBridgeUsb
             start.StandardOutputEncoding = Encoding.UTF8;
             start.StandardErrorEncoding = Encoding.UTF8;
             UseLocalServer(start);
+            start.EnvironmentVariables["ADB"] = executable; // The one scrcpy must use.
             using (Process process = new Process())
             {
                 process.StartInfo = start;
@@ -223,7 +242,7 @@ namespace AppBridgeUsb
                         while (!process.WaitForExit(100))
                         {
                             cancellationToken.ThrowIfCancellationRequested();
-                            if (elapsed.ElapsedMilliseconds >= QueryTimeoutMilliseconds)
+                            if (elapsed.ElapsedMilliseconds >= timeout)
                                 throw new TimeoutException("ADB timed out while trying to " + action + ". Check the USB cable and unlock the phone.");
                         }
                     }).ConfigureAwait(false);
