@@ -40,10 +40,10 @@ jobs:
       - name: Compile and package
         run: .\scripts\package.ps1
 
-      # Runs the real launcher: official component download, ADB start and the no-phone screen.
+      # Runs the real launcher: official component download, ADB start, the no-phone screen and a session with a simulated phone.
       - name: Open the launcher and prepare components
         shell: powershell
-        run: .\scripts\smoke.ps1
+        run: .\scripts\smoke.ps1 -SimulatePhone
 
       - name: Retain launcher screenshots
         if: always()
