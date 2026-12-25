@@ -47,7 +47,7 @@ Download the Windows x64 installer or portable ZIP from [GitHub Releases](https:
 1. Install the setup package, or extract the entire portable ZIP to a writable folder. Keep `AppBridge.exe` and `AppBridgeControls.exe` together.
 2. Open `AppBridge.exe` and select **Prepare components**. This explicitly requests the official scrcpy download. Wait for verification and extraction.
 3. Enable USB debugging on the phone, connect a USB data cable, unlock it and accept its authorization prompt for this computer.
-4. The phone appears by itself. The strip at the top shows which step is missing if it does not. Then select **List apps**. Choose an installed Android package or enter its package identifier.
+4. The phone appears by itself. The strip at the top shows which step is missing if it does not. The app list loads by itself, with the apps you installed first; **List apps** reloads it. Choose an installed Android package or enter its package identifier.
 5. Review **Fullscreen**, **Turn phone screen off** and **Forward device audio**, which are enabled initially. **Restart app to apply scale** is optional and initially disabled; it force stops the selected app before launch and may interrupt unsaved work.
 6. Select **Start USB session**. Close the session window to end it. Closing the launcher leaves an existing session running.
 
