@@ -596,7 +596,7 @@ namespace AppBridgeUsb
                 "--no-vd-system-decorations", "--stay-awake", "--keep-active",
                 "--max-size=1920", "--max-fps=30", "--video-bit-rate=6M",
                 "--no-clipboard-autosync", "--background-color=000000",
-                "--window-height=900", "--window-title=AppBridge USB"
+                "--window-title=AppBridge USB"
             };
             if (options.Fullscreen) arguments.Add("--fullscreen");
             if (options.ScreenOff) arguments.Add("--turn-screen-off");
@@ -621,8 +621,10 @@ namespace AppBridgeUsb
                     UpdateControls();
                     if (code == 0)
                         SetStatus("Session closed", "Your USB session has finished. You can start another session when ready.", false);
+                    else if (code == 2) // scrcpy's exit code for a lost device connection.
+                        SetStatus("Phone disconnected", "Check the USB cable, unlock the phone and start a new session.", true);
                     else
-                        SetStatus("Session ended", "Check the USB cable and any message from the session controller. App and device compatibility varies in this beta.", true);
+                        SetStatus("Session failed", "The session controller showed the reason. App and device compatibility varies in this beta.", true);
                 });
             }
             catch (InvalidOperationException) { }

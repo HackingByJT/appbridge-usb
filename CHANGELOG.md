@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Declare .NET Framework 4.8 as the target so the component download can use the TLS versions enabled in Windows instead of TLS 1.0.
+- Say that a package is not installed instead of asking to unlock the phone.
+- Show scrcpy's own error, without the device serial, when a session fails, and report a lost USB connection separately.
+- Let scrcpy choose a window size that fits the screen instead of forcing a height of 900 pixels.
+
+These fixes have not yet been confirmed on Windows with a physical phone.
+
 ## 0.1.0-beta — 2026-10-24
 
 First beta. See the repository's [Releases page](https://github.com/HackingByJT/appbridge-usb/releases) for packages and checksums.

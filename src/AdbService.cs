@@ -103,8 +103,9 @@ namespace AppBridgeUsb
             if (apiLevel < 31)
                 throw new InvalidOperationException("This beta requires Android 12 or newer (API 31). Choose a compatible USB device.");
 
+            // pm path reports a missing package as exit code 1 with no output at all.
             string packageOutput = await RunDeviceAsync(serial,
-                new[] { "shell", "pm", "path", "--user", "current", packageName }, "check the selected app", cancellationToken).ConfigureAwait(false);
+                new[] { "shell", "pm", "path", "--user", "current", packageName }, "check the selected app", cancellationToken, true).ConfigureAwait(false);
             if (!packageOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Any(line => line.StartsWith("package:", StringComparison.Ordinal)))
                 throw new InvalidOperationException("That package is not installed for the current Android user. Select List apps and choose an installed package.");
@@ -154,14 +155,14 @@ namespace AppBridgeUsb
             return null;
         }
 
-        private Task<string> RunDeviceAsync(string serial, string[] command, string action, CancellationToken cancellationToken)
+        private Task<string> RunDeviceAsync(string serial, string[] command, string action, CancellationToken cancellationToken, bool allowSilentFailure = false)
         {
             List<string> arguments = new List<string> { "-s", serial };
             arguments.AddRange(command);
-            return RunAsync(arguments.ToArray(), action, cancellationToken);
+            return RunAsync(arguments.ToArray(), action, cancellationToken, allowSilentFailure);
         }
 
-        private async Task<string> RunAsync(string[] arguments, string action, CancellationToken cancellationToken)
+        private async Task<string> RunAsync(string[] arguments, string action, CancellationToken cancellationToken, bool allowSilentFailure = false)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ProcessStartInfo start = new ProcessStartInfo(executable, WindowsArguments.Join(arguments));
@@ -200,7 +201,9 @@ namespace AppBridgeUsb
                         throw new TimeoutException("ADB did not finish its response. Reconnect the USB cable and try again.");
                     }
                     await streams.ConfigureAwait(false);
-                    if (process.ExitCode != 0)
+                    // ADB's own failures (unplugged, unauthorized) also exit with 1 but always write to stderr.
+                    bool silentFailure = process.ExitCode == 1 && output.Result.Trim().Length == 0 && errors.Result.Trim().Length == 0;
+                    if (process.ExitCode != 0 && !(allowSilentFailure && silentFailure))
                         throw new InvalidOperationException("ADB could not " + action + ". Unlock the phone, allow USB debugging and try again.");
                     return output.Result;
                 }
